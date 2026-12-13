@@ -17,7 +17,7 @@ export function checkLists(host) {
 
   const shortener = findInSet(host, SHORTENERS);
   if (shortener) {
-    findings.push({ id: 'shortener', severity: 'info', message: `${shortener} is a link shortener, so the real destination is hidden. A later version will follow it safely to see where it ends up.` });
+    findings.push({ id: 'shortener', severity: 'info', message: `${shortener} is a link shortener, so the real destination is hidden. Be careful unless you trust the sender.` });
   }
 
   return findings;

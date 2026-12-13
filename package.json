@@ -9,7 +9,6 @@
   "main": "src/index.js",
   "scripts": {
     "check": "node --env-file-if-exists=.env bin/anti-linkem.js",
-    "server": "node --env-file-if-exists=.env server/server.js",
     "test": "node --test"
   },
   "engines": {
@@ -23,12 +22,8 @@
     "gaming"
   ],
   "private": false,
-  "dependencies": {
-    "playwright": "^1.66.0"
-  },
   "files": [
     "bin",
-    "src",
-    "server"
+    "src"
   ]
 }

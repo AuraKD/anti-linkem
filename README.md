@@ -2,7 +2,9 @@
 
 A free link checker for gamers. Anti-Linkem catches a link before it opens in your browser and checks it for IP grabbers, fake Steam and Discord login pages, and malware downloads. Safe links go on to your browser; dangerous ones are closed with a warning.
 
-> **Status: early development.** Two pieces exist so far: a quick link checker (`npm run check`) that never visits the site, and a checking server with a sandbox that opens links on a cloud machine so your own IP is never exposed.
+> **Status: early development.** This first piece is the link checker that will power the Windows app.
+
+**Anti-Linkem never opens the links it checks.** It reads the address and asks reputation services about it, but nothing (not your PC, not a server of ours) ever visits the site.
 
 ## What it checks today
 
@@ -13,10 +15,7 @@ A free link checker for gamers. Anti-Linkem catches a link before it opens in yo
 | Risky downloads | links ending in `.exe`, `.scr`, `.zip` and similar |
 | Address tricks | bare IP addresses, look-alike characters (`xn--`), `user@host` links |
 | Google Safe Browsing | sites Google lists as phishing or malware (needs a free API key) |
-| Link shorteners | `bit.ly` and others are followed by the sandbox to reveal the real destination |
-| Hidden redirects (server only) | every hop of a redirect chain, including page and script redirects, is checked |
-| Fake sign-in pages (server only) | a password box on a different site from the link you clicked |
-| Sneaky downloads (server only) | files that start downloading, even without `.exe` in the link (blocked in the sandbox) |
+| Link shorteners | `bit.ly` and others are flagged because they hide the destination |
 
 ## Try it
 
@@ -31,42 +30,7 @@ npm run check -- https://steamcommunity.com/id/gaben --json
 
 The command exits with `0` when no threats are found, `1` for suspicious and `2` for dangerous. Add `--offline` to skip the Google lookup.
 
-Run the tests with `npm test`. The sandbox tests use a tiny local test website and need Chromium (`npx playwright install chromium` once); without it they are skipped.
-
-## The checking server
-
-The server runs the quick checks, then opens the link in a throwaway Chromium, follows every redirect, takes a screenshot and blocks downloads. **Run it on a cloud server, not your own PC.** On your PC the sandbox would visit links from your IP address, which is exactly what Anti-Linkem is meant to prevent.
-
-```sh
-docker build -t anti-linkem .
-docker run -d --init --ipc=host -p 8787:8787 \
-  -e GOOGLE_SAFE_BROWSING_KEY=your-key \
-  -e ANTI_LINKEM_TOKEN=pick-a-long-random-secret \
-  anti-linkem
-```
-
-Chromium's own sandbox is on by default. If the container can't start Chromium, either run Docker with Playwright's [seccomp profile](https://playwright.dev/docs/docker) or set `-e CHROMIUM_SANDBOX=off` (less protection).
-
-Ask it about a link:
-
-```sh
-curl -X POST http://your-server:8787/check \
-  -H "Authorization: Bearer pick-a-long-random-secret" \
-  -d '{"url":"https://bit.ly/3abc"}'
-```
-
-The answer contains `verdict` (`safe`, `suspicious` or `dangerous`), `findings` (plain-English reasons), `chain` (every redirect hop), `finalUrl`, `page` (title, whether it asks for a password) and `screenshot` (a base64 JPEG).
-
-Safety rules built into the sandbox:
-
-- A fresh browser profile for every link, deleted straight after; downloads are refused
-- Links already known to be dangerous are never opened
-- Password-reset, sign-in and other one-time links are not opened, so they can't be used up
-- Requests to private network addresses (your router, the server itself, cloud metadata) are blocked
-- Hard time limits: 15 seconds to load, 25 seconds in total, at most 15 redirects
-- Results are cached in memory for 10 minutes and never written to disk
-
-For extra protection, the cloud server's firewall should also block outgoing traffic to private address ranges.
+Run the tests with `npm test`.
 
 ## Turning on Google Safe Browsing
 
@@ -79,11 +43,7 @@ For extra protection, the cloud server's firewall should also block outgoing tra
 ## Project layout
 
 ```
-bin/anti-linkem.js       command-line tool (quick checks only)
-server/server.js         checking server (POST /check)
-server/scan.js           quick checks + sandbox visit -> one verdict
-server/sandbox.js        throwaway Chromium that follows redirects and screenshots
-server/networkGuard.js   blocks private network addresses
+bin/anti-linkem.js       command-line tool
 src/index.js             checkLink(): runs every check and returns a verdict
 src/url.js               link parsing helpers
 src/checks/address.js    checks on the link's text
@@ -97,9 +57,9 @@ test/                    tests (node --test)
 ## Roadmap
 
 1. ~~Link checker on the command line~~
-2. ~~Sandbox on a cloud server: follow redirects and take a screenshot~~ (put it online next)
-3. Windows app (Electron) that you set as your default browser
-4. "Report last link" and a review queue for links that slip through
+2. Windows app (Electron) that you set as your default browser
+3. More lookups that don't open the link: VirusTotal reports, asking shorteners where a link points
+4. "Report last link" and a shared blocklist for links that slip through
 5. Chrome and Edge extension
 
 ## Found a bad link it misses?
