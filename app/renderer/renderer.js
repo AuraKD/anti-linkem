@@ -52,7 +52,7 @@ const button = (label, name, payload, className) => h('button', { className, onC
 function header(view) {
   const tab = (label, name, views) => h('button', { className: views.includes(view) ? 'active' : null, onClick: act(name) }, label);
   return h('header', {},
-    h('img', { src: 'logo.png', alt: '' }),
+    h('img', { className: 'header-spider', src: 'spider.png', alt: '' }),
     h('img', { className: 'wordmark-img', src: 'lettering.png', alt: 'Anti-Linkem' }),
     h('nav', {}, tab('Home', 'home', ['home', 'report']), tab('History', 'history', ['history']), tab('Settings', 'settings', ['settings', 'guide'])));
 }
