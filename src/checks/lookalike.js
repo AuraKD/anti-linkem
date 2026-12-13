@@ -41,6 +41,11 @@ function isOfficial(host, brand) {
   return brand.official.some((domain) => hostMatches(host, domain));
 }
 
+/** True when the host genuinely belongs to one of the gaming brands we protect. */
+export function isOfficialGamingHost(host) {
+  return GAMING_BRANDS.some((brand) => isOfficial(host, brand));
+}
+
 /** The registrable name without its ending: "steamcommunity.ru" -> "steamcommunity". */
 function mainLabel(host) {
   const domain = registrableDomain(host);

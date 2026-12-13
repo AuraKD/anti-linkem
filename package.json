@@ -1,15 +1,17 @@
 {
   "name": "anti-linkem",
   "version": "0.1.0",
-  "description": "Checks links for IP grabbers, phishing and malware before they open. Built for gamers.",
+  "description": "Free Windows app that checks links for IP grabbers, scams and malware before they open, without ever opening them. Built for gamers.",
   "type": "module",
   "bin": {
     "anti-linkem": "bin/anti-linkem.js"
   },
-  "main": "src/index.js",
+  "main": "app/main.js",
   "scripts": {
+    "start": "electron .",
     "check": "node --env-file-if-exists=.env bin/anti-linkem.js",
-    "test": "node --test"
+    "test": "node --test",
+    "dist": "electron-builder --win"
   },
   "engines": {
     "node": ">=22"
@@ -22,8 +24,29 @@
     "gaming"
   ],
   "private": false,
-  "files": [
-    "bin",
-    "src"
-  ]
+  "productName": "Anti-Linkem",
+  "author": "AuraKD",
+  "build": {
+    "appId": "io.github.aurakd.antilinkem",
+    "productName": "Anti-Linkem",
+    "files": [
+      "app/**",
+      "src/**",
+      "data/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "build/installer.nsh"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
 }

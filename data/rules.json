@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "updated": "2026-12-13",
+  "about": "Anti-Linkem rules. Every installed app downloads this file every few hours. 'domains' blocks whole sites; 'patterns' describe kinds of scams with a regular expression tested against the host name (target 'host') or the whole link (target 'url'). Official Steam, Discord, Epic, Riot and other gaming sites are never matched by patterns.",
+  "domains": [],
+  "patterns": [
+    {
+      "id": "free-nitro",
+      "target": "host",
+      "regex": "(free|gift|claim|get).{0,12}nitro|nitro.{0,12}(free|gift|claim|drop)",
+      "severity": "danger",
+      "message": "Uses the \"free Nitro\" bait that Discord account-stealing sites rely on."
+    },
+    {
+      "id": "fake-steam-trade",
+      "target": "host",
+      "regex": "(steam|stearn|stem|staem).{0,15}(trade|offer|gift|skins?|cs2|csgo|market)",
+      "severity": "danger",
+      "message": "Looks like a fake Steam trade or skins page. Real trade offers are only on steamcommunity.com."
+    },
+    {
+      "id": "gaming-name-cheap-ending",
+      "target": "host",
+      "regex": "(discord|steam|epic|riot|valorant|roblox|fortnite|minecraft)[^.]*\\.(xyz|top|click|gift|icu|sbs|cfd|shop|buzz|monster|rest)$",
+      "severity": "warn",
+      "message": "A gaming name on a cheap domain ending that scam sites often use."
+    }
+  ]
+}

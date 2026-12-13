@@ -3,6 +3,7 @@ import { checkAddress } from './checks/address.js';
 import { checkLists } from './checks/lists.js';
 import { checkLookalikes } from './checks/lookalike.js';
 import { checkSafeBrowsing } from './checks/safeBrowsing.js';
+import { checkThreatData } from './checks/feeds.js';
 
 export const VERDICTS = {
   SAFE: 'safe',
@@ -14,7 +15,8 @@ export const VERDICTS = {
  * Check a link without visiting it.
  *
  * @param {string} input the link as the user clicked or pasted it
- * @param {{ safeBrowsing?: boolean, apiKey?: string, fetchImpl?: typeof fetch }} options
+ * @param {{ safeBrowsing?: boolean, apiKey?: string, fetchImpl?: typeof fetch, threatData?: object }} options
+ *   threatData: downloaded feeds and rules (see checks/feeds.js)
  * @returns {Promise<{ input: string, url: string|null, host: string|null, verdict: string, findings: Array<{id: string, severity: 'danger'|'warn'|'info', message: string}> }>}
  */
 export async function checkLink(input, options = {}) {
@@ -34,7 +36,7 @@ export async function checkLink(input, options = {}) {
 
   // Only web links get the remaining checks; anything else was already flagged.
   if (url.protocol === 'http:' || url.protocol === 'https:') {
-    findings.push(...checkLists(host), ...checkLookalikes(host));
+    findings.push(...checkLists(host), ...checkLookalikes(host), ...checkThreatData(url, host, options.threatData));
 
     const alreadyDangerous = findings.some((f) => f.severity === 'danger');
     if (options.safeBrowsing !== false && !alreadyDangerous) {
