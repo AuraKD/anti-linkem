@@ -127,3 +127,4 @@ ol.steps img.illustration { width: 100%; max-width: 400px; border-radius: 8px; }
 .warning p { margin: 0; line-height: 1.45; }
 ul.risks { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--muted); line-height: 1.4; }
 .center { text-align: center; }
+header .wordmark-img { height: 18px; width: auto; display: block; }
