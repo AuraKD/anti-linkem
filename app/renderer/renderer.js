@@ -3,6 +3,7 @@
 
 const api = window.antiLinkem;
 const root = document.getElementById('app');
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -21,259 +22,332 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 
+// Small line icons for the verdict screens, drawn from fixed path data.
+const ICONS = {
+  block: ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 'M9.5 9.5l5 5', 'M14.5 9.5l-5 5'],
+  review: ['M12 4l9 16H3z', 'M12 10v4', 'M12 17v.5'],
+  unknown: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7', 'M12 17v.5'],
+  safe: ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 'M8.5 12l2.5 2.5 4.5-5'],
+};
+
+function icon(name) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  for (const d of ICONS[name]) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
 const act = (name, payload) => () => api.action(name, payload);
 const button = (label, name, payload, className) => h('button', { className, onClick: act(name, payload) }, label);
+
+function header(view) {
+  const tab = (label, name, views) => h('button', { className: views.includes(view) ? 'active' : null, onClick: act(name) }, label);
+  return h('header', {},
+    h('img', { src: 'logo.png', alt: '' }),
+    h('span', { className: 'wordmark' }, 'ANTI-LINKEM'),
+    h('nav', {}, tab('Home', 'home', ['home', 'report']), tab('History', 'history', ['history']), tab('Settings', 'settings', ['settings', 'guide'])));
+}
+
+function hero(color, iconName, title, text) {
+  return h('div', { className: `hero ${color}` },
+    h('div', { className: 'badge' }, iconName === 'spinner' ? h('div', { className: 'spinner' }) : icon(iconName)),
+    h('h1', {}, title),
+    text ? h('p', {}, text) : null);
+}
 
 function findingsList(findings = []) {
   const order = { danger: 0, warn: 1, info: 2 };
   const sorted = [...findings].sort((a, b) => order[a.severity] - order[b.severity]);
-  if (sorted.length === 0) return h('p', { className: 'muted' }, 'Nothing suspicious found.');
+  if (sorted.length === 0) return null;
   return h('ul', { className: 'findings' }, sorted.map((f) => h('li', { className: f.severity }, f.message)));
 }
 
 function seenLine(seen) {
   if (!seen) return null;
-  const text = seen.count <= 1 ? 'First time Anti-Linkem has seen this link.' : `Seen ${seen.count} times before on this PC.`;
-  return h('p', { className: 'seen' }, text, seen.recurring ? h('span', { className: 'tag' }, 'RECURRING') : null);
+  const text = seen.count <= 1 ? 'First time Anti-Linkem has seen this link.' : `Seen ${seen.count} times on this PC.`;
+  return h('p', { className: 'seen' }, text, seen.recurring ? h('span', { className: 'tag amber' }, 'RECURRING') : null);
 }
 
-function linkBlock(state) {
-  return [h('div', { className: 'host' }, state.host ?? 'Unreadable link'), h('div', { className: 'link' }, state.displayLink ?? state.link ?? '')];
+function target(state) {
+  return h('div', { className: 'target' }, h('div', { className: 'host' }, state.host ?? 'Unreadable link'), h('div', { className: 'link' }, state.displayLink ?? state.link ?? ''));
 }
-
 
 const GUIDES = {
   google: {
-    title: 'Get a Google Safe Browsing key',
-    intro: 'This lets Anti-Linkem check links against Google’s list of phishing and malware sites. It’s free for non-commercial apps like this one and takes about 5 minutes.',
+    title: 'Get your Google Safe Browsing key',
+    intro: 'Free, about 5 minutes. Lets Anti-Linkem check links against Google’s list of phishing and malware sites.',
     steps: [
-      { text: 'Sign in to Google Cloud with any Google account and create a project. Call it anything, for example "anti-linkem".', link: ['Open Google Cloud', 'https://console.cloud.google.com/projectcreate'] },
-      { text: 'Turn on the Safe Browsing API: open its page and click the blue Enable button. This is the step people miss most. Without it, the key won’t work.', link: ['Open the Safe Browsing API page', 'https://console.cloud.google.com/apis/library/safebrowsing.googleapis.com'] },
-      { text: 'Create the key: go to Credentials, click "+ Create credentials" and choose "API key". Copy the key it shows you (it starts with AIza).', link: ['Open Credentials', 'https://console.cloud.google.com/apis/credentials'] },
-      { text: 'Lock the key: click the key’s name, choose "Restrict key" under API restrictions, tick only "Safe Browsing API" and press Save. Then, if the key ever leaks, it can’t be used for anything else.' },
-      { text: 'Come back to Anti-Linkem, paste the key into Settings and press Test.' },
+      {
+        title: 'Turn on Safe Browsing',
+        text: 'Sign in with any Google account. If Google asks you to create a project, give it any name. Then click the big Enable button.',
+        image: 'img/enable.svg',
+        link: ['Open the Safe Browsing page', 'https://console.cloud.google.com/apis/library/safebrowsing.googleapis.com'],
+      },
+      {
+        title: 'Create your key',
+        text: 'Click “+ Create credentials”, then “API key”. Copy the key that appears. It starts with AIza.',
+        image: 'img/credentials.svg',
+        link: ['Open Credentials', 'https://console.cloud.google.com/apis/credentials'],
+      },
+      {
+        title: 'Lock it, then paste it here',
+        text: 'Click your new key. Under “API restrictions”, choose “Restrict key”, tick only Safe Browsing API and click Save. Then paste the key below.',
+        image: 'img/restrict.svg',
+        paste: 'sbKey',
+      },
     ],
   },
   virustotal: {
-    title: 'Get a VirusTotal key',
-    intro: 'This lets Anti-Linkem read VirusTotal reports from dozens of security engines, and scan links nobody has checked before. It’s free and takes about 2 minutes.',
+    title: 'Get your VirusTotal key',
+    intro: 'Free, about 2 minutes. Lets Anti-Linkem read reports from dozens of security engines and scan links nobody has checked before.',
     steps: [
-      { text: 'Create a free VirusTotal account and confirm your email address.', link: ['Open VirusTotal sign-up', 'https://www.virustotal.com/gui/join-us'] },
-      { text: 'Open your API key page (or click your profile picture, then "API key") and copy the key. It’s 64 letters and numbers.', link: ['Open my API key', 'https://www.virustotal.com/gui/my-apikey'] },
-      { text: 'Come back to Anti-Linkem, paste the key into Settings and press Test.' },
-      { text: 'The free key allows 4 lookups a minute and 500 a day, which is plenty for one person.' },
+      { title: 'Create a free account', text: 'Sign up and confirm your email address.', link: ['Open VirusTotal sign-up', 'https://www.virustotal.com/gui/join-us'] },
+      { title: 'Copy your key', text: 'Open your API key page (or click your profile picture, then “API key”). The key is 64 letters and numbers.', link: ['Open my API key', 'https://www.virustotal.com/gui/my-apikey'] },
+      { title: 'Paste it here', text: 'The free key allows 4 lookups a minute and 500 a day, which is plenty for one person.', paste: 'vtKey' },
     ],
   },
 };
 
+// Paste a key, test it and save it, all in one place.
+function keyBox(which, field, placeholder) {
+  const input = h('input', { type: 'password', placeholder });
+  const result = h('p', { className: 'result' });
+  const test = async () => {
+    result.className = 'result';
+    result.textContent = 'Testing…';
+    const outcome = await api.action('testKey', { which, key: input.value });
+    result.textContent = outcome?.message ?? 'Test failed.';
+    result.className = outcome?.ok ? 'result ok' : 'result bad';
+    return outcome?.ok;
+  };
+  const save = async () => {
+    if (!input.value) return test();
+    if (await test()) {
+      await api.action('saveSettings', { [field]: input.value, quiet: true });
+      result.textContent = 'Saved! Anti-Linkem will use this key from now on.';
+    }
+  };
+  return h('div', { className: 'card' }, input, h('div', { className: 'buttons' }, h('button', { className: 'primary', onClick: save }, 'Test and save'), h('button', { onClick: test }, 'Test only')), result);
+}
+
+function keyWarning() {
+  return h('div', { className: 'warning' },
+    h('h3', {}, 'KEEP YOUR KEY PRIVATE'),
+    h('p', {}, h('strong', {}, 'Do not show this key or share it with anyone, under any circumstances.'), ' Only paste it into Anti-Linkem.'),
+    h('p', { className: 'muted' }, 'If someone else gets your key:'),
+    h('ul', { className: 'risks' },
+      h('li', {}, 'They can use up your free daily limit, so Anti-Linkem stops checking your links.'),
+      h('li', {}, 'Anything they do with it counts as you. Misuse can get your key blocked or your Google or VirusTotal account suspended.'),
+      h('li', {}, 'If billing is turned on in your Google Cloud account and the key isn’t restricted, they could run up charges on your account.'),
+      h('li', {}, 'With a VirusTotal key they can post comments and votes under your name.')),
+    h('p', { className: 'muted' }, 'If you think your key was seen by anyone, delete it straight away and make a new one.'));
+}
+
 const views = {
   checking: (s) => [
-    h('div', { className: 'banner blue' }, h('div', { className: 'spinner' }), h('h1', {}, 'Checking link…'), h('p', {}, 'The link is not being opened.')),
-    ...linkBlock(s),
-    h('div', { className: 'buttons' }, button('Cancel', 'cancel')),
+    hero('mono', 'spinner', 'Checking link', 'The link is not being opened.'),
+    target(s),
+    h('div', { className: 'buttons center' }, button('Cancel', 'cancel')),
   ],
 
   block: (s) => [
-    h('div', { className: 'banner red' }, h('h1', {}, 'Dangerous link closed'), h('p', {}, 'Anti-Linkem stopped this link before it opened. Nothing reached your browser.')),
-    ...linkBlock(s),
+    hero('red', 'block', 'Dangerous link closed', 'Anti-Linkem stopped this link before it opened. Nothing reached your browser.'),
+    target(s),
     findingsList(s.findings),
     seenLine(s.seen),
-    h('div', { className: 'buttons' }, button('OK', 'cancel', null, 'primary'), button('Copy (safe form)', 'copy'), button('Report a mistake', 'report')),
+    h('div', { className: 'buttons center' }, button('OK', 'cancel', null, 'primary'), button('Copy safe version', 'copy'), button('Report a mistake', 'report')),
   ],
 
   review: (s) => [
-    h('div', { className: 'banner amber' }, h('h1', {}, 'Suspicious link'), h('p', {}, 'Some things about this link look risky. Read the reasons before opening it.')),
-    ...linkBlock(s),
+    hero('amber', 'review', 'Suspicious link', 'Some things about this link look risky. Read why before opening it.'),
+    target(s),
     findingsList(s.findings),
     seenLine(s.seen),
-    h('div', { className: 'buttons' }, button('Don’t open', 'cancel', null, 'primary'), button('Open anyway', 'open'), button('Copy link', 'copy'), button('Block this site', 'blockSite', null, 'danger')),
+    h('div', { className: 'buttons center' }, button('Don’t open', 'cancel', null, 'primary'), button('Open anyway', 'open'), button('Copy link', 'copy'), button('Block this site', 'blockSite', null, 'danger')),
   ],
 
   unknown: (s) => [
-    h('div', { className: 'banner blue' }, h('h1', {}, 'Unidentified link'), h('p', {}, 'Nobody has checked this link before, so Anti-Linkem can’t tell if it’s safe. Want VirusTotal to scan it?')),
-    ...linkBlock(s),
+    hero('mono', 'unknown', 'Unidentified link', 'Nobody has checked this link before, so Anti-Linkem can’t tell if it’s safe.'),
+    target(s),
     findingsList(s.findings),
     seenLine(s.seen),
-    h('p', { className: 'notice' }, 'VirusTotal’s servers visit the link, not your PC. Scanned links become visible to other VirusTotal users, so don’t scan private links like password resets.'),
-    h('div', { className: 'buttons' }, button('Scan with VirusTotal', 'scan', null, 'primary'), button('Open anyway', 'open'), button('Cancel', 'cancel')),
+    h('p', { className: 'notice' }, 'A VirusTotal scan visits the link from VirusTotal’s servers, never your PC. Scanned links become visible to other VirusTotal users, so don’t scan private links like password resets.'),
+    h('div', { className: 'buttons center' }, button('Scan with VirusTotal', 'scan', null, 'primary'), button('Open anyway', 'open'), button('Cancel', 'cancel')),
   ],
 
   scanning: (s) => [
-    h('div', { className: 'banner blue' }, h('div', { className: 'spinner' }), h('h1', {}, 'Scanning with VirusTotal'), h('p', {}, s.status ?? 'Working…')),
-    ...linkBlock(s),
-    h('p', { className: 'muted' }, 'This usually takes under a minute.'),
-    h('div', { className: 'buttons' }, button('Cancel', 'cancel')),
+    hero('mono', 'spinner', 'Scanning with VirusTotal', s.status ?? 'Working…'),
+    target(s),
+    h('p', { className: 'muted center' }, 'This usually takes under a minute.'),
+    h('div', { className: 'buttons center' }, button('Cancel', 'cancel')),
   ],
 
   safe: (s) => [
-    h('div', { className: 'banner green' }, h('h1', {}, 'No known threats found'), h('p', {}, 'No check flagged this link. No checker catches everything, so stay alert.')),
-    ...linkBlock(s),
+    hero('green', 'safe', 'No known threats', 'No check flagged this link. No checker catches everything, so stay alert.'),
+    target(s),
     findingsList(s.findings),
     seenLine(s.seen),
-    h('div', { className: 'buttons' }, button('Open', 'open', null, 'primary'), button('Cancel', 'cancel')),
+    h('div', { className: 'buttons center' }, button('Open', 'open', null, 'primary'), button('Cancel', 'cancel')),
   ],
 
   home: (s) => {
-    const input = h('input', { type: 'text', placeholder: 'Paste a link to check…' });
-    const check = () => api.action('check', { link: input.value });
+    const input = h('input', { type: 'text', placeholder: 'Paste a link to check' });
+    const check = () => input.value.trim() && api.action('check', { link: input.value });
     input.addEventListener('keydown', (e) => e.key === 'Enter' && check());
+    const set = s.settings ?? {};
+    const setup = [];
+    if (!set.browser) setup.push(h('p', {}, 'Choose which browser safe links open in.'), h('div', { className: 'buttons' }, button('Choose browser', 'settings', null, 'small')));
+    if (!set.sbKeySet || !set.vtKeySet) {
+      setup.push(h('p', {}, 'Add your free keys for much stronger checks.'),
+        h('div', { className: 'buttons' },
+          !set.sbKeySet ? button('Set up Google key', 'guide', { which: 'google' }, 'small') : null,
+          !set.vtKeySet ? button('Set up VirusTotal key', 'guide', { which: 'virustotal' }, 'small') : null));
+    }
     return [
-      h('h2', {}, 'Anti-Linkem'),
+      h('img', { className: 'home-logo', src: 'logo-full.png', alt: 'Anti-Linkem' }),
       s.notice ? h('p', { className: 'notice' }, s.notice) : null,
-      h('section', {}, input, h('div', { className: 'buttons' }, h('button', { className: 'primary', onClick: check }, 'Check link'))),
-      h('section', {},
-        h('p', { className: 'muted' }, 'To check every link you click, make Anti-Linkem your default browser, then pick where safe links should open.'),
-        h('div', { className: 'buttons' }, button('Make Anti-Linkem my default browser', 'makeDefault'), button('Settings', 'settings'))),
-      s.settings && !s.settings.browser ? h('p', { className: 'notice' }, 'You haven’t chosen a browser for safe links yet. Open Settings to pick one.') : null,
-      s.settings && (!s.settings.sbKeySet || !s.settings.vtKeySet)
-        ? h('div', { className: 'notice' },
-            h('p', {}, 'Add your free Google and VirusTotal keys for much stronger checks. It takes about 5 minutes.'),
-            h('div', { className: 'buttons' },
-              !s.settings.sbKeySet ? button('Set up Google key', 'guide', { which: 'google' }, 'small') : null,
-              !s.settings.vtKeySet ? button('Set up VirusTotal key', 'guide', { which: 'virustotal' }, 'small') : null))
-        : null,
-      h('section', {}, h('h2', {}, 'Recent'), recentTable(s.recent ?? []), h('div', { className: 'buttons' }, button('Full history', 'history'), button('Report last link', 'report'))),
+      h('div', { className: 'urlbar' }, input, h('button', { onClick: check }, 'Check')),
+      setup.length ? h('div', { className: 'notice' }, ...setup) : null,
+      h('div', { className: 'card' },
+        h('h2', {}, 'CHECK EVERY LINK YOU CLICK'),
+        h('p', { className: 'muted' }, 'Make Anti-Linkem your default browser. Links from Discord, Steam and everywhere else come here first.'),
+        h('div', { className: 'buttons' }, button('Make Anti-Linkem my default browser', 'makeDefault', null, 'primary'))),
+      h('div', { className: 'card' },
+        h('h2', {}, 'RECENT'),
+        recentTable(s.recent ?? []),
+        h('div', { className: 'buttons' }, button('Full history', 'history', null, 'small'), button('Report last link', 'report', null, 'small'))),
     ];
   },
 
   history: (s) => {
-    const search = h('input', { type: 'text', placeholder: 'Search history…', value: s.query ?? '' });
+    const search = h('input', { type: 'text', placeholder: 'Search history', value: s.query ?? '' });
     search.addEventListener('keydown', (e) => e.key === 'Enter' && api.action('history', { query: search.value }));
     return [
-      h('nav', {}, button('← Back', 'home')),
-      h('h2', {}, 'History'),
+      h('h2', {}, 'HISTORY'),
       h('p', { className: 'muted' }, 'Kept only on this PC. Links that keep coming back are tagged RECURRING.'),
       search,
-      historyTable(s.items ?? []),
-      h('div', { className: 'buttons' }, button('Clear history', 'clearHistory', null, 'danger')),
+      h('div', { className: 'card' }, historyTable(s.items ?? [])),
+      h('div', { className: 'buttons' }, button('Clear history', 'clearHistory', null, 'danger small')),
     ];
   },
 
   settings: (s) => {
     const set = s.settings ?? {};
-    const autoOpen = h('input', { type: 'checkbox', checked: set.autoOpenSafe });
-    const vtKey = h('input', { type: 'password', placeholder: set.vtKeySet ? 'Saved (type to replace)' : 'Paste your free VirusTotal API key' });
-    const sbKey = h('input', { type: 'password', placeholder: set.sbKeySet ? 'Saved (type to replace)' : 'Paste your Google Safe Browsing API key' });
-    const save = () => {
-      const changes = { autoOpenSafe: autoOpen.checked };
-      if (vtKey.value) changes.vtKey = vtKey.value;
-      if (sbKey.value) changes.sbKey = sbKey.value;
-      api.action('saveSettings', changes);
+    const autoOpen = h('input', { type: 'checkbox', checked: set.autoOpenSafe, onChange: (e) => api.action('saveSettings', { autoOpenSafe: e.target.checked }) });
+    const keyRow = (title, isSet, which) => {
+      const result = h('p', { className: 'result' });
+      const testSaved = async () => {
+        result.className = 'result';
+        result.textContent = 'Testing…';
+        const outcome = await api.action('testKey', { which });
+        result.textContent = outcome?.message ?? 'Test failed.';
+        result.className = outcome?.ok ? 'result ok' : 'result bad';
+      };
+      return h('div', { className: 'card' },
+        h('h2', {}, title, isSet ? h('span', { className: 'tag green' }, 'ADDED') : h('span', { className: 'tag' }, 'NOT ADDED')),
+        h('div', { className: 'buttons' },
+          button(isSet ? 'Replace key' : 'Add key (step by step)', 'guide', { which }, isSet ? 'small' : 'primary small'),
+          isSet ? h('button', { className: 'small', onClick: testSaved }, 'Test saved key') : null),
+        result);
     };
     return [
-      h('nav', {}, button('← Back', 'home')),
-      h('h2', {}, 'Settings'),
+      h('h2', {}, 'SETTINGS'),
       s.notice ? h('p', { className: 'notice' }, s.notice) : null,
       browserPicker(s.browsers ?? [], set.browser),
-      h('label', { className: 'row' }, autoOpen, 'Open safe links straight away (only stop for risky ones)'),
-      keyField('Google Safe Browsing API key', sbKey, 'google'),
-      keyField('VirusTotal API key (optional, enables reports and scans of unknown links)', vtKey, 'virustotal'),
-      h('p', { className: 'muted' }, 'Keys are encrypted and stored only on this PC.'),
+      h('div', { className: 'card' }, h('label', { className: 'row' }, autoOpen, 'Open safe links straight away (only stop for risky ones)')),
+      keyRow('GOOGLE SAFE BROWSING KEY', set.sbKeySet, 'google'),
+      keyRow('VIRUSTOTAL KEY (OPTIONAL)', set.vtKeySet, 'virustotal'),
       (set.blocked ?? []).length
-        ? h('section', {}, h('h2', {}, 'Sites you blocked'), h('table', {}, set.blocked.map((domain) => h('tr', {}, h('td', { className: 'url' }, domain), h('td', {}, button('Unblock', 'unblockSite', { domain }, 'small'))))))
+        ? h('div', { className: 'card' }, h('h2', {}, 'SITES YOU BLOCKED'), h('table', {}, set.blocked.map((domain) => h('tr', {}, h('td', { className: 'url' }, domain), h('td', { className: 'meta' }, button('Unblock', 'unblockSite', { domain }, 'small'))))))
         : null,
-      h('p', { className: 'muted' }, set.feedsUpdated ? `Threat lists updated ${new Date(set.feedsUpdated).toLocaleString()}.` : 'Threat lists will update when you’re online.'),
-      h('div', { className: 'buttons' }, h('button', { className: 'primary', onClick: save }, 'Save'), button('Make Anti-Linkem my default browser', 'makeDefault')),
+      h('p', { className: 'muted' }, set.feedsUpdated ? `Threat lists updated ${new Date(set.feedsUpdated).toLocaleString()}.` : 'Threat lists update automatically when you’re online.'),
+      h('div', { className: 'buttons' }, button('Make Anti-Linkem my default browser', 'makeDefault')),
     ];
   },
 
-
   guide: (s) => {
-    const guide = GUIDES[s.which] ?? GUIDES.google;
+    const which = s.which === 'virustotal' ? 'virustotal' : 'google';
+    const guide = GUIDES[which];
     return [
-      h('nav', {}, button('← Back to Settings', 'settings')),
-      h('h2', {}, guide.title),
+      h('h2', {}, guide.title.toUpperCase()),
       h('p', { className: 'muted' }, guide.intro),
-      h('ol', { className: 'steps' }, guide.steps.map((step) => h('li', {}, h('p', {}, step.text), step.link ? button(step.link[0], 'openGuideLink', { url: step.link[1] }, 'small') : null))),
-      h('div', { className: 'banner red' },
-        h('h1', {}, 'Keep your key private'),
-        h('p', {}, h('strong', {}, 'Do not show this key or share it with anyone, under any circumstances.'), ' Only paste it into Anti-Linkem’s Settings.'),
-        h('p', {}, 'If someone else gets your key:'),
-        h('ul', { className: 'risks' },
-          h('li', {}, 'They can use up your free daily limit, so Anti-Linkem stops checking your links.'),
-          h('li', {}, 'Anything they do with it counts as you. Misuse can get your key blocked or your Google or VirusTotal account suspended.'),
-          h('li', {}, 'If billing is turned on in your Google Cloud account and the key isn’t restricted (step 4), they could run up charges on your account.'),
-          h('li', {}, 'With a VirusTotal key they can post comments and votes under your name.')),
-        h('p', {}, 'If you think your key was seen by anyone, delete it straight away and make a new one.')),
-      h('div', { className: 'buttons' }, button('Back to Settings', 'settings', null, 'primary'), button('Open the full guide', 'openGuideLink', { url: 'https://github.com/AuraKD/anti-linkem/blob/main/docs/api-keys.md' })),
+      h('ol', { className: 'steps' }, guide.steps.map((step) => h('li', {},
+        h('h3', {}, step.title),
+        h('p', {}, step.text),
+        step.image ? h('img', { className: 'illustration', src: step.image, alt: '' }) : null,
+        step.image ? h('span', { className: 'caption' }, 'Simplified picture. The real page may look a little different.') : null,
+        step.link ? h('div', { className: 'buttons' }, button(step.link[0], 'openGuideLink', { url: step.link[1] }, 'primary small')) : null,
+        step.paste ? keyBox(which, step.paste, which === 'virustotal' ? 'Paste your VirusTotal key' : 'Paste your key (starts with AIza)') : null))),
+      keyWarning(),
+      h('div', { className: 'buttons' }, button('Done', 'settings', null, 'primary'), button('Open the full guide online', 'openGuideLink', { url: 'https://github.com/AuraKD/anti-linkem/blob/main/docs/api-keys.md' })),
     ];
   },
 
   report: (s) => {
-    if (!s.link) return [h('nav', {}, button('← Back', 'home')), h('p', {}, 'No link has been checked yet.')];
+    if (!s.link) return [h('p', { className: 'muted' }, 'No link has been checked yet.')];
     const note = h('textarea', { placeholder: 'What happened? (optional)' });
     return [
-      h('nav', {}, button('← Back', 'home')),
-      h('h2', {}, 'Report the last link'),
+      h('h2', {}, 'REPORT THE LAST LINK'),
       h('p', { className: 'muted' }, 'This opens a report on the Anti-Linkem GitHub page so the link can be double-checked and added to the blocklist. The link is shown in a safe, unclickable form.'),
-      h('div', { className: 'link' }, s.link),
-      h('p', {}, `Anti-Linkem said: ${s.verdict}`),
+      h('div', { className: 'target' }, h('div', { className: 'link' }, s.link), h('div', {}, `Anti-Linkem said: ${s.verdict}`)),
       note,
       h('div', { className: 'buttons' }, h('button', { className: 'primary', onClick: () => api.action('sendReport', { note: note.value }) }, 'Send report')),
     ];
   },
 };
 
-// Dangerous links are always shown in an unclickable form.
-const shown = (item) => (item.lastVerdict === 'dangerous' ? item.url.replace(/^http/i, 'hxxp').replace(/\./g, '[.]') : item.url);
-
 // Click a browser to choose it. Saved straight away.
 function browserPicker(browsers, current) {
   const isCurrent = (b) => current && current.path.toLowerCase() === b.path.toLowerCase();
-  return h('section', {},
-    h('h2', {}, 'Open safe links in'),
+  return h('div', { className: 'card' },
+    h('h2', {}, 'OPEN SAFE LINKS IN'),
     browsers.length === 0
-      ? h('p', { className: 'muted' }, 'No browsers found automatically. Use "Another browser…" to choose one.')
+      ? h('p', { className: 'muted' }, 'No browsers found automatically. Use “Another browser…” to choose one.')
       : h('div', { className: 'browser-grid' }, browsers.map((b) =>
           h('button', { className: `browser${isCurrent(b) ? ' chosen' : ''}`, title: b.path, onClick: () => api.action('saveSettings', { browser: { name: b.name, path: b.path } }) },
             b.icon ? h('img', { src: b.icon, alt: '' }) : h('span', { className: 'noicon' }, b.name.slice(0, 1)),
             h('span', {}, b.name),
-            isCurrent(b) ? h('span', { className: 'tag green' }, 'CHOSEN') : null))),
+            isCurrent(b) ? h('span', { className: 'tag' }, 'CHOSEN') : null))),
     current && !browsers.some(isCurrent) ? h('p', { className: 'muted' }, `Current: ${current.name}`) : null,
-    h('div', { className: 'buttons' }, h('button', { className: 'small', onClick: act('pickBrowserFile') }, 'Another browser…')));
+    h('div', { className: 'buttons' }, button('Another browser…', 'pickBrowserFile', null, 'small')));
 }
 
-// A key box with "How do I get one?" and "Test" buttons. The test result appears under it.
-function keyField(label, input, which) {
-  const result = h('p', { className: 'muted' });
-  const test = async () => {
-    result.textContent = 'Testing…';
-    result.className = 'muted';
-    const outcome = await api.action('testKey', { which, key: input.value });
-    result.textContent = outcome?.message ?? 'Test failed.';
-    result.className = outcome?.ok ? 'result ok' : 'result bad';
-  };
-  return h('section', { className: 'key' },
-    h('label', {}, label, input),
-    h('div', { className: 'buttons' },
-      h('button', { className: 'small', onClick: act('guide', { which }) }, 'How do I get one?'),
-      h('button', { className: 'small', onClick: test }, 'Test')),
-    result);
-}
+// Dangerous links are always shown in an unclickable form.
+const shown = (item) => (item.lastVerdict === 'dangerous' ? item.url.replace(/^http/i, 'hxxp').replace(/\./g, '[.]') : item.url);
 
 function verdictTag(verdict) {
   if (verdict === 'dangerous') return h('span', { className: 'tag red' }, 'DANGEROUS');
-  if (verdict === 'suspicious') return h('span', { className: 'tag' }, 'SUSPICIOUS');
+  if (verdict === 'suspicious') return h('span', { className: 'tag amber' }, 'SUSPICIOUS');
   return h('span', { className: 'tag green' }, 'OK');
 }
 
 function recentTable(items) {
   if (items.length === 0) return h('p', { className: 'muted' }, 'No links checked yet.');
-  return h('table', {}, items.map((item) => h('tr', {}, h('td', { className: 'url' }, shown(item)), h('td', {}, verdictTag(item.lastVerdict), item.recurring ? h('span', { className: 'tag' }, 'RECURRING') : null))));
+  return h('table', {}, items.map((item) => h('tr', {}, h('td', { className: 'url' }, shown(item)), h('td', { className: 'meta' }, verdictTag(item.lastVerdict), item.recurring ? h('span', { className: 'tag amber' }, 'RECURRING') : null))));
 }
 
 function historyTable(items) {
   if (items.length === 0) return h('p', { className: 'muted' }, 'Nothing here yet.');
   return h('table', {}, items.map((item) => h('tr', {},
-    h('td', { className: 'url' }, shown(item)),
-    h('td', {}, verdictTag(item.lastVerdict), item.recurring ? h('span', { className: 'tag' }, 'RECURRING') : null, h('div', { className: 'muted' }, `${item.count}× · ${new Date(item.lastSeen).toLocaleDateString()}`)),
-    h('td', {}, button('Delete', 'deleteHistory', { link: item.url }, 'small')),
+    h('td', { className: 'url' }, shown(item), h('div', { className: 'muted' }, `${item.count}× · last ${new Date(item.lastSeen).toLocaleDateString()}`)),
+    h('td', { className: 'meta' }, verdictTag(item.lastVerdict), item.recurring ? h('span', { className: 'tag amber' }, 'RECURRING') : null),
+    h('td', { className: 'meta' }, button('Delete', 'deleteHistory', { link: item.url }, 'small')),
   )));
 }
 
 function render(state) {
   const view = views[state?.view] ?? views.home;
-  root.replaceChildren(...view(state ?? {}).flat().filter(Boolean));
+  root.replaceChildren(header(state?.view ?? 'home'), h('div', { className: 'content' }, ...view(state ?? {}).flat().filter(Boolean)));
+  window.scrollTo(0, 0);
 }
 
 api.onState(render);

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Anti-Linkem app icon: an original geometric spider. -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="#0a0a0a"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="none" stroke="#ffffff" stroke-width="10"/>
+  <line x1="256" y1="16" x2="256" y2="192" stroke="#ffffff" stroke-width="8"/>
+  <g transform="translate(256 262) scale(1.15)"><g fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><polyline points="-22,-30 -80,-92 -112,-52" /><polyline points="22,-30 80,-92 112,-52" /><polyline points="-34,-8 -112,-42 -142,2" /><polyline points="34,-8 112,-42 142,2" /><polyline points="-38,18 -112,32 -138,84" /><polyline points="38,18 112,32 138,84" /><polyline points="-28,42 -82,102 -98,152" /><polyline points="28,42 82,102 98,152" /></g>
+    <ellipse cx="0" cy="34" rx="48" ry="56" fill="#ffffff"/>
+    <circle cx="0" cy="-34" r="30" fill="#ffffff"/>
+    <circle cx="-11" cy="-38" r="7" fill="#0a0a0a"/><circle cx="11" cy="-38" r="7" fill="#0a0a0a"/></g>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 520" width="640" height="520">
+  <!-- Anti-Linkem logo: a spider hanging from a plain address bar. The address is example.com,
+       a domain reserved for examples (RFC 2606) that can never lead anywhere malicious. -->
+  <rect x="70" y="40" width="500" height="84" rx="42" fill="#ffffff"/>
+  <circle cx="122" cy="82" r="16" fill="none" stroke="#0a0a0a" stroke-width="7"/>
+  <line x1="133" y1="93" x2="146" y2="106" stroke="#0a0a0a" stroke-width="7" stroke-linecap="round"/>
+  <text x="172" y="98" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="44" fill="#0a0a0a">example.com</text>
+  <line x1="320" y1="124" x2="320" y2="282" stroke="#ffffff" stroke-width="6"/>
+  <g transform="translate(320 340) scale(0.95)"><g fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><polyline points="-22,-30 -80,-92 -112,-52" /><polyline points="22,-30 80,-92 112,-52" /><polyline points="-34,-8 -112,-42 -142,2" /><polyline points="34,-8 112,-42 142,2" /><polyline points="-38,18 -112,32 -138,84" /><polyline points="38,18 112,32 138,84" /><polyline points="-28,42 -82,102 -98,152" /><polyline points="28,42 82,102 98,152" /></g>
+    <ellipse cx="0" cy="34" rx="48" ry="56" fill="#ffffff"/>
+    <circle cx="0" cy="-34" r="30" fill="#ffffff"/>
+    <circle cx="-11" cy="-38" r="7" fill="#0a0a0a"/><circle cx="11" cy="-38" r="7" fill="#0a0a0a"/></g>
+</svg>

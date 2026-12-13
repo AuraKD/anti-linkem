@@ -325,6 +325,7 @@ const actions = {
       pendingOpen = null;
       return openLink(link);
     }
+    if (changes.quiet) return { ok: true };
     return showSettings('Saved.');
   },
   pickBrowserFile: async () => {

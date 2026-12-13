@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 150" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Simplified illustration of the key's settings. Not a real screenshot. -->
+  <rect x="1" y="1" width="398" height="148" rx="10" fill="#141414" stroke="#333"/>
+  <text x="20" y="32" font-size="15" font-weight="600" fill="#fff">API restrictions</text>
+  <circle cx="30" cy="56" r="7" fill="none" stroke="#666" stroke-width="2"/>
+  <text x="46" y="61" font-size="13" fill="#8a8a8a">Don't restrict key</text>
+  <circle cx="30" cy="82" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="30" cy="82" r="3.5" fill="#fff"/>
+  <text x="46" y="87" font-size="13" font-weight="600" fill="#fff">Restrict key</text>
+  <rect x="180" y="44" width="200" height="56" rx="6" fill="#202020" stroke="#444"/>
+  <rect x="192" y="56" width="14" height="14" rx="3" fill="#fff"/>
+  <path d="M195 63 l3 3 l6 -7" stroke="#000" stroke-width="2.2" fill="none"/>
+  <text x="214" y="68" font-size="13" font-weight="600" fill="#fff">Safe Browsing API</text>
+  <rect x="192" y="78" width="14" height="14" rx="3" fill="none" stroke="#666" stroke-width="1.5"/>
+  <text x="214" y="90" font-size="13" fill="#8a8a8a">(leave the rest unticked)</text>
+  <rect x="186" y="50" width="188" height="26" rx="5" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/>
+  <rect x="20" y="110" width="70" height="28" rx="6" fill="#fff"/>
+  <text x="55" y="129" font-size="13" font-weight="700" fill="#000" text-anchor="middle">SAVE</text>
+</svg>
