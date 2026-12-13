@@ -66,7 +66,7 @@ Run the tests with `npm test`.
 
 Keys are optional but make the checks much stronger. **Beginner guide: [docs/api-keys.md](docs/api-keys.md)**, which is also built into the app (Settings → *How do I get one?*, then *Test*).
 
-Enter keys in the app's Settings (encrypted on your PC), or for the command line put them in a `.env` file (see `.env.example`). Never paste a key into the code, into `.env.example`, or anywhere public.
+Enter keys in the app's Settings (encrypted on your PC), or for the command line put them in a `.env` file (see `.env.example`). **Do not show your keys or share them with anyone, under any circumstances**, and never put them in the code or in `.env.example`. See the guide for what can happen if a key leaks.
 
 ### Google Safe Browsing
 

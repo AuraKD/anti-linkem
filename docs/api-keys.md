@@ -9,7 +9,16 @@ Anti-Linkem works without keys, but two free keys make it much better at catchin
 
 Both keys stay on your PC. Anti-Linkem stores them encrypted and only uses them to ask about links. It never opens the links.
 
-> **Keep your keys secret.** Paste them only into Anti-Linkem's **Settings**. Never put a key on GitHub (not even in `.env.example`), in Discord, in a YouTube video or in a screenshot. If a key ever leaks, delete it and make a new one. A leaked key can be used by anyone.
+> [!CAUTION]
+> **Do not show your keys or share them with anyone, under any circumstances.** Only paste them into Anti-Linkem's **Settings**.
+>
+> If someone else gets your key:
+> - They can use up your free daily limit, so Anti-Linkem stops checking your links.
+> - Anything they do with it counts as you. Misuse can get your key blocked or your Google or VirusTotal account suspended.
+> - If billing is turned on in your Google Cloud account and the key isn't restricted (step 4 below), they could run up charges on your account.
+> - With a VirusTotal key they can post comments and votes under your name.
+>
+> If you think your key was seen by anyone, [delete it and make a new one](#if-a-key-leaked) straight away.
 
 ---
 
@@ -27,7 +36,7 @@ Both keys stay on your PC. Anti-Linkem stores them encrypted and only uses them 
 
 4. **Lock the key to Safe Browsing.**
    On the Credentials page, click your key's name. Under **API restrictions**, choose **Restrict key**, tick only **Safe Browsing API**, and click **Save**.
-   If the key ever leaks, nobody can use it for anything else.
+   This limits the damage if the key is ever seen by someone else: it can't be used for any other Google service.
 
 5. **Add it to Anti-Linkem.**
    Open Anti-Linkem → **Settings**, paste the key into **Google Safe Browsing API key**, and press **Test**. You should see *"It works!"*. Then press **Save**.

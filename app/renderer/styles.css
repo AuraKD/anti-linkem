@@ -75,3 +75,4 @@ button.browser img { width: 32px; height: 32px; }
 button.browser.chosen { border-color: var(--green); background: color-mix(in srgb, var(--green) 15%, var(--panel)); }
 .noicon { width: 32px; height: 32px; border-radius: 50%; background: var(--line); display: flex; align-items: center; justify-content: center; font-weight: 600; }
 section.key p:empty { display: none; }
+ul.risks { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
