@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FEED_SOURCES, buildThreatData, parseUrlFeed } from '../src/checks/feeds.js';
 import { readJson, writeJson } from './store.js';
+import { timeoutSignal } from '../src/timeout.js';
 
 const REFRESH_MS = 6 * 60 * 60 * 1000;
 
@@ -25,7 +26,7 @@ function rebuild(rules, openphishList) {
 }
 
 async function download(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const response = await fetch(url, { signal: timeoutSignal(15_000) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.text();
 }

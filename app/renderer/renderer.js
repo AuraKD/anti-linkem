@@ -154,7 +154,7 @@ function keyWarning() {
 
 const views = {
   checking: (s) => [
-    hero('mono', 'spinner', 'Checking link', 'The link is not being opened.'),
+    hero('mono', 'spinner', 'Checking link', s.status ?? 'The link is not being opened.'),
     target(s),
     h('div', { className: 'buttons center' }, button('Cancel', 'cancel')),
   ],
@@ -270,7 +270,7 @@ const views = {
         ? h('div', { className: 'card' }, h('h2', {}, 'SITES YOU BLOCKED'), h('table', {}, set.blocked.map((domain) => h('tr', {}, h('td', { className: 'url' }, domain), h('td', { className: 'meta' }, button('Unblock', 'unblockSite', { domain }, 'small'))))))
         : null,
       h('p', { className: 'muted' }, set.feedsUpdated ? `Threat lists updated ${new Date(set.feedsUpdated).toLocaleString()}.` : 'Threat lists update automatically when you’re online.'),
-      h('div', { className: 'buttons' }, button('Make Anti-Linkem my default browser', 'makeDefault')),
+      h('div', { className: 'buttons' }, button('Make Anti-Linkem my default browser', 'makeDefault'), button('Open log folder', 'openLogs')),
     ];
   },
 

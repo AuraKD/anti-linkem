@@ -9,6 +9,9 @@ import { app, BrowserWindow, Tray, Menu, ipcMain, clipboard, shell, nativeImage,
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkLink, verdictFor } from '../src/index.js';
+import { checkSafeBrowsing } from '../src/checks/safeBrowsing.js';
+import { withTimeout } from '../src/timeout.js';
+import { log, logFolder } from './log.js';
 import { parseLink, cleanHost, registrableDomain } from '../src/url.js';
 import { lookupReports, reportFindings, submitScan, waitForScan } from '../src/checks/virustotal.js';
 import { testSafeBrowsingKey, testVirusTotalKey } from '../src/checks/keyTest.js';
@@ -143,46 +146,86 @@ function hide() {
 
 // ---------- checking a link ----------
 
+const CHECK_LIMIT_MS = 6000; // the longest any online check may take before we carry on without it
+
 async function handleLink(raw) {
   const ticket = {};
   current = ticket;
+  const started = Date.now();
+  log(`check start ${raw}`);
+  try {
+    await runChecks(raw, ticket);
+  } catch (error) {
+    // Never leave the user on a spinner: show what we have and let them decide.
+    log(`check failed ${error?.stack ?? error}`);
+    if (current !== ticket) return;
+    const link = parseLink(raw)?.href ?? raw;
+    const host = parseLink(raw) ? cleanHost(parseLink(raw)) : null;
+    const findings = [{ id: 'check-error', severity: 'warn', message: 'Anti-Linkem hit a problem while checking this link, so it could not finish. Only open it if you trust it.' }];
+    current = { ticket, link, host, findings, verdict: 'suspicious', decision: 'review', seen: { count: 0, recurring: false, siteCount: 0 } };
+    show('review', viewData());
+  } finally {
+    log(`check end after ${Date.now() - started} ms`);
+  }
+}
+
+async function runChecks(raw, ticket) {
   const parsed = parseLink(raw);
   const host = parsed ? cleanHost(parsed) : null;
-  show('checking', { link: raw, host });
+  show('checking', { link: raw, host, status: 'Checking the address…' });
 
-  const quick = await checkLink(raw, {
-    apiKey: settings.sbKey || process.env.GOOGLE_SAFE_BROWSING_KEY,
-    threatData: feeds.threatData,
-  });
-  if (current !== ticket) return; // a newer link arrived while we were checking
+  // Offline checks first: these are instant.
+  const quick = await checkLink(raw, { safeBrowsing: false, threatData: feeds.threatData });
+  if (current !== ticket) return;
 
   const link = quick.url ?? raw;
-  const findings = quick.findings.filter((f) => f.id !== 'safe-browsing-skipped');
+  const findings = [...quick.findings];
   let vtKnown = false;
   let vtWorking = Boolean(settings.vtKey);
 
-  if (quick.verdict !== 'dangerous' && settings.vtKey && quick.url) {
-    try {
-      const reports = await lookupReports(quick.url, settings.vtKey);
+  // Online checks run side by side, each with a hard time limit.
+  if (quick.verdict !== 'dangerous' && quick.url) {
+    const sbKey = settings.sbKey || process.env.GOOGLE_SAFE_BROWSING_KEY;
+    show('checking', { link: raw, host, status: 'Asking Google and VirusTotal…' });
+    const tGoogle = Date.now();
+    const google = withTimeout(
+      checkSafeBrowsing(quick.url, { apiKey: sbKey }).then((r) => (log(`google ${Date.now() - tGoogle} ms`), r)),
+      CHECK_LIMIT_MS,
+      (reason) => (log(`google gave up: ${reason?.message ?? reason}`), [{ id: 'safe-browsing-error', severity: 'info', message: reason === 'timeout' ? 'Google Safe Browsing took too long, so it was skipped.' : 'Couldn’t reach Google Safe Browsing.' }]),
+    );
+    const tVt = Date.now();
+    const virusTotal = settings.vtKey
+      ? withTimeout(
+          lookupReports(quick.url, settings.vtKey).then((r) => (log(`virustotal ${Date.now() - tVt} ms`), r)),
+          CHECK_LIMIT_MS,
+          (reason) => (log(`virustotal gave up: ${reason?.message ?? reason}`), { failed: true, message: reason === 'timeout' ? 'VirusTotal took too long, so it was skipped.' : reason.message }),
+        )
+      : Promise.resolve(null);
+
+    const [googleFindings, reports] = await Promise.all([google, virusTotal]);
+    if (current !== ticket) return;
+    findings.push(...googleFindings);
+    if (reports?.failed) {
+      vtWorking = false;
+      findings.push({ id: 'vt-error', severity: 'info', message: reports.message });
+    } else if (reports) {
       vtKnown = reports.known;
       findings.push(...reportFindings(reports));
-    } catch (error) {
-      vtWorking = false;
-      findings.push({ id: 'vt-error', severity: 'info', message: error.message });
     }
   }
-  if (current !== ticket) return;
+  const shown = findings.filter((f) => f.id !== 'safe-browsing-skipped');
 
   const before = lookup(history, link);
-  const verdict = verdictFor(findings);
+  const verdict = verdictFor(shown);
   const seen = recordCheck(history, { link, host: host ?? '', verdict });
   writeJson('history.json', history);
 
   const decision = quick.url
-    ? decide({ findings, vtKeySet: vtWorking, vtKnown, seenSafeBefore: before?.lastVerdict === 'safe', autoOpenSafe: settings.autoOpenSafe })
+    ? decide({ findings: shown, vtKeySet: vtWorking, vtKnown, seenSafeBefore: before?.lastVerdict === 'safe', autoOpenSafe: settings.autoOpenSafe })
     : 'review';
-  current = { ticket, link, host, findings, verdict, decision, seen };
-  lastLink = { link, host, verdict, findings };
+  current = { ticket, link, host, findings: shown, verdict, decision, seen };
+  lastLink = { link, host, verdict, findings: shown };
+  log(`decision ${decision}`);
 
   if (decision === 'open') return openLink(link);
   show(decision, viewData());
@@ -205,8 +248,15 @@ function openLink(link) {
     pendingOpen = link;
     return showSettings('Choose which browser safe links should open in.');
   }
-  openInBrowser(settings.browser.path, link);
-  hide();
+  const name = settings.browser.name ?? 'your browser';
+  log(`opening in ${settings.browser.path}`);
+  openInBrowser(settings.browser.path, link)
+    .then(() => hide())
+    .catch((error) => {
+      log(`browser failed: ${error.message}`);
+      pendingOpen = link;
+      showSettings(`Anti-Linkem couldn’t start ${name} (${error.code ?? error.message}). Choose your browser again.`);
+    });
 }
 
 async function scanUnknown() {
@@ -272,20 +322,24 @@ function reportLast(note = '') {
   ].join('\n');
   const url = `${REPORT_URL}?${new URLSearchParams({ title: `Report: ${defang(lastLink.host ?? lastLink.link)}`, body, labels: 'link-report' })}`;
   if (!settings.browser?.path) return showSettings('Choose a browser first, so the report can open on GitHub.');
-  openInBrowser(settings.browser.path, url);
+  openInBrowser(settings.browser.path, url).catch((error) => log(`browser failed: ${error.message}`));
   show('home', { notice: 'Report opened on GitHub. Thanks for helping everyone stay safe!' });
 }
 
 const actions = {
   ready: () => state,
   home: () => show('home'),
+  openLogs: () => shell.openPath(logFolder()),
   history: ({ query } = {}) => showHistory(query),
   settings: () => showSettings(),
   check: ({ link }) => link && handleLink(link),
   open: () => {
     if (current && current.decision !== 'block') openLink(current.link);
   },
-  cancel: () => hide(),
+  cancel: () => {
+    if (current && (state.view === 'checking' || state.view === 'scanning')) current = null; // drop the late result
+    hide();
+  },
   copy: () => current && clipboard.writeText(current.decision === 'block' ? defang(current.link) : current.link),
   scan: () => scanUnknown(),
   blockSite: () => {
@@ -338,7 +392,7 @@ const actions = {
   // Opens a page from the key guide (Google Cloud or VirusTotal) in the user's browser.
   openGuideLink: ({ url }) => {
     if (!GUIDE_LINKS.has(url)) return null;
-    if (settings.browser?.path) return openInBrowser(settings.browser.path, url);
+    if (settings.browser?.path) return openInBrowser(settings.browser.path, url).then(() => true, () => false);
     return shell.openExternal(url); // no browser chosen yet: Windows opens it (through Anti-Linkem if it's the default)
   },
   testKey: async ({ which, key }) => {

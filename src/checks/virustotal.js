@@ -3,6 +3,7 @@
 // Docs: https://docs.virustotal.com/reference/overview
 // Free key limits: 4 requests a minute, 500 a day, not for commercial products.
 
+import { timeoutSignal } from '../timeout.js';
 const API = 'https://www.virustotal.com/api/v3';
 
 /** VirusTotal's id for a URL: base64url of the URL without "=" padding. */
@@ -10,12 +11,12 @@ export function urlId(url) {
   return Buffer.from(url).toString('base64url');
 }
 
-async function call(path, apiKey, { method = 'GET', body, fetchImpl = fetch, timeoutMs = 8000 } = {}) {
+async function call(path, apiKey, { method = 'GET', body, fetchImpl = fetch, timeoutMs = 5000 } = {}) {
   const response = await fetchImpl(`${API}${path}`, {
     method,
     headers: { 'x-apikey': apiKey, accept: 'application/json', ...(body ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) },
     body,
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: timeoutSignal(timeoutMs),
   });
   if (response.status === 404) return null; // VirusTotal has never seen it
   if (response.status === 429) throw Object.assign(new Error('VirusTotal limit reached, try again in a minute'), { code: 'rate-limited' });

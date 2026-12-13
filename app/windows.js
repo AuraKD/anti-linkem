@@ -136,7 +136,18 @@ export async function findBrowsers({ exists = existsSync } = {}) {
  * once Anti-Linkem is the default browser, that would just send the link back to us.
  */
 export function openInBrowser(browserPath, link) {
-  const child = spawn(browserPath, [link], { detached: true, stdio: 'ignore', windowsHide: false });
-  child.on('error', () => {});
-  child.unref();
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawn(browserPath, [link], { detached: true, stdio: 'ignore', windowsHide: false });
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    child.once('spawn', () => {
+      child.unref();
+      resolve();
+    });
+    child.once('error', reject);
+  });
 }

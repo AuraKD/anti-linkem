@@ -1,6 +1,7 @@
 // "Test my key" for the Settings screen. Each test makes one harmless lookup
 // for example.com and explains common mistakes in plain words.
 
+import { timeoutSignal } from '../timeout.js';
 const SB_TEST = 'https://safebrowsing.googleapis.com/v5/urls:search';
 
 async function readError(response) {
@@ -22,7 +23,7 @@ export async function testSafeBrowsingKey(key, { fetchImpl = fetch } = {}) {
   let response;
   try {
     const params = new URLSearchParams({ urls: 'https://example.com/', key: key.trim() });
-    response = await fetchImpl(`${SB_TEST}?${params}`, { signal: AbortSignal.timeout(8000) });
+    response = await fetchImpl(`${SB_TEST}?${params}`, { signal: timeoutSignal(8000) });
   } catch {
     return { ok: false, message: 'Couldn’t reach Google. Check your internet connection and try again.' };
   }
@@ -51,7 +52,7 @@ export async function testVirusTotalKey(key, { fetchImpl = fetch } = {}) {
   }
   let response;
   try {
-    response = await fetchImpl('https://www.virustotal.com/api/v3/domains/example.com', { headers: { 'x-apikey': key.trim() }, signal: AbortSignal.timeout(8000) });
+    response = await fetchImpl('https://www.virustotal.com/api/v3/domains/example.com', { headers: { 'x-apikey': key.trim() }, signal: timeoutSignal(8000) });
   } catch {
     return { ok: false, message: 'Couldn’t reach VirusTotal. Check your internet connection and try again.' };
   }
