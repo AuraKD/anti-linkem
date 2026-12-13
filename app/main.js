@@ -127,6 +127,7 @@ function publicSettings() {
     sbKeySet: Boolean(settings.sbKey || process.env.GOOGLE_SAFE_BROWSING_KEY),
     feedsUpdated: feeds?.lastUpdated ?? null,
     blocked: settings.blocked ?? [],
+    allowed: settings.allowed ?? [],
   };
 }
 
@@ -149,7 +150,7 @@ function hide() {
 const CHECK_LIMIT_MS = 6000; // the longest any online check may take before we carry on without it
 
 async function handleLink(raw) {
-  const ticket = {};
+  const ticket = { raw };
   current = ticket;
   const started = Date.now();
   log(`check start ${raw}`);
@@ -179,9 +180,17 @@ async function runChecks(raw, ticket) {
   if (current !== ticket) return;
 
   const link = quick.url ?? raw;
+  if (quick.url && quick.verdict !== 'dangerous' && host && isAllowed(host)) {
+    log('site is on the always-allow list');
+    recordCheck(history, { link, host, verdict: quick.verdict });
+    markLetThrough(link, 'always allowed');
+    current = { ticket, link, host, findings: quick.findings, verdict: quick.verdict, decision: 'open', seen: { count: 0, recurring: false, siteCount: 0 } };
+    return openLink(link);
+  }
   const findings = [...quick.findings];
   let vtKnown = false;
   let vtWorking = Boolean(settings.vtKey);
+  let incomplete = false;
 
   // Online checks run side by side, each with a hard time limit.
   if (quick.verdict !== 'dangerous' && quick.url) {
@@ -212,6 +221,15 @@ async function runChecks(raw, ticket) {
       vtKnown = reports.known;
       findings.push(...reportFindings(reports));
     }
+
+    // If you've added keys but none of the online checks finished, don't open the
+    // link on the strength of the offline checks alone: ask first.
+    const googleDone = Boolean(sbKey) && !googleFindings.some((f) => f.id === 'safe-browsing-error');
+    const vtDone = Boolean(reports) && !reports.failed;
+    if ((sbKey || settings.vtKey) && !googleDone && !vtDone) {
+      incomplete = true;
+      findings.push({ id: 'check-incomplete', severity: 'warn', message: 'The online checks (Google and VirusTotal) didn’t give an answer, so only the offline checks ran. This can happen with no internet, a slow service, or a key problem. Only open this if you trust where it came from.' });
+    }
   }
   const shown = findings.filter((f) => f.id !== 'safe-browsing-skipped');
 
@@ -220,15 +238,54 @@ async function runChecks(raw, ticket) {
   const seen = recordCheck(history, { link, host: host ?? '', verdict });
   writeJson('history.json', history);
 
-  const decision = quick.url
+  let decision = quick.url
     ? decide({ findings: shown, vtKeySet: vtWorking, vtKnown, seenSafeBefore: before?.lastVerdict === 'safe', autoOpenSafe: settings.autoOpenSafe })
     : 'review';
+  // Only the "couldn't check" warning? Show the dedicated screen rather than "Suspicious".
+  if (decision === 'review' && incomplete && !shown.some((f) => f.severity === 'warn' && f.id !== 'check-incomplete')) decision = 'incomplete';
   current = { ticket, link, host, findings: shown, verdict, decision, seen };
   lastLink = { link, host, verdict, findings: shown };
   log(`decision ${decision}`);
 
   if (decision === 'open') return openLink(link);
   show(decision, viewData());
+}
+
+function isAllowed(host) {
+  const domain = registrableDomain(host);
+  return (settings.allowed ?? []).some((d) => d === domain || host === d || host.endsWith(`.${d}`));
+}
+
+/** Note in History that the user let a link through themselves. */
+function markLetThrough(link, how = 'let through') {
+  const entry = history.links[linkKey(link)];
+  if (entry) {
+    entry.letThrough = (entry.letThrough ?? 0) + 1;
+    entry.lastAction = how;
+  }
+  writeJson('history.json', history);
+}
+
+/** The link on screen right now, even while it's still being checked. */
+function linkOnScreen() {
+  if (!current) return null;
+  if (current.link) return current.link;
+  const parsed = current.raw ? parseLink(current.raw) : null;
+  return parsed && /^https?:$/.test(parsed.protocol) ? parsed.href : null;
+}
+
+function letThrough() {
+  const link = linkOnScreen();
+  if (!link) return;
+  log(`user let a link through (${state.view})`);
+  if (!current.link) {
+    // still checking: stop the checks and open it now
+    const host = cleanHost(parseLink(link));
+    recordCheck(history, { link, host, verdict: 'unchecked' });
+    current = { link, host, findings: [], verdict: 'unchecked', decision: 'open', seen: { count: 0, recurring: false, siteCount: 0 } };
+  }
+  markLetThrough(link);
+  openLink(link);
 }
 
 function viewData() {
@@ -334,7 +391,30 @@ const actions = {
   settings: () => showSettings(),
   check: ({ link }) => link && handleLink(link),
   open: () => {
-    if (current && current.decision !== 'block') openLink(current.link);
+    if (current?.decision === 'safe') return openLink(current.link);
+    if (current && current.decision !== 'block') letThrough();
+  },
+  letThrough: () => {
+    if (current?.decision === 'block') return show('confirmDanger', viewData());
+    return letThrough();
+  },
+  letThroughDanger: () => {
+    if (current?.decision === 'block' && state.view === 'confirmDanger') letThrough();
+  },
+  recheck: () => current?.link && handleLink(current.link),
+  backToVerdict: () => current?.decision && show(current.decision, viewData()),
+  allowSite: () => {
+    if (!current?.host || current.decision === 'block') return;
+    const domain = registrableDomain(current.host);
+    settings.allowed = [...new Set([...(settings.allowed ?? []), domain])];
+    saveSettings(settings);
+    log('site added to always-allow list');
+    letThrough();
+  },
+  disallowSite: ({ domain }) => {
+    settings.allowed = (settings.allowed ?? []).filter((d) => d !== domain);
+    saveSettings(settings);
+    showSettings(`${domain} will be checked again.`);
   },
   cancel: () => {
     if (current && (state.view === 'checking' || state.view === 'scanning')) current = null; // drop the late result

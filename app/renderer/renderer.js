@@ -156,7 +156,7 @@ const views = {
   checking: (s) => [
     hero('mono', 'spinner', 'Checking link', s.status ?? 'The link is not being opened.'),
     target(s),
-    h('div', { className: 'buttons center' }, button('Cancel', 'cancel')),
+    h('div', { className: 'buttons center' }, button('Let it through', 'letThrough'), button('Cancel', 'cancel')),
   ],
 
   block: (s) => [
@@ -164,7 +164,7 @@ const views = {
     target(s),
     findingsList(s.findings),
     seenLine(s.seen),
-    h('div', { className: 'buttons center' }, button('OK', 'cancel', null, 'primary'), button('Copy safe version', 'copy'), button('Report a mistake', 'report')),
+    h('div', { className: 'buttons center' }, button('OK', 'cancel', null, 'primary'), button('Copy safe version', 'copy'), button('Report a mistake', 'report'), button('Let it through…', 'letThrough', null, 'danger')),
   ],
 
   review: (s) => [
@@ -172,7 +172,7 @@ const views = {
     target(s),
     findingsList(s.findings),
     seenLine(s.seen),
-    h('div', { className: 'buttons center' }, button('Don’t open', 'cancel', null, 'primary'), button('Open anyway', 'open'), button('Copy link', 'copy'), button('Block this site', 'blockSite', null, 'danger')),
+    h('div', { className: 'buttons center' }, button('Don’t open', 'cancel', null, 'primary'), button('Let it through', 'letThrough'), button('Always allow this site', 'allowSite'), button('Copy link', 'copy'), button('Block this site', 'blockSite', null, 'danger')),
   ],
 
   unknown: (s) => [
@@ -181,14 +181,14 @@ const views = {
     findingsList(s.findings),
     seenLine(s.seen),
     h('p', { className: 'notice' }, 'A VirusTotal scan visits the link from VirusTotal’s servers, never your PC. Scanned links become visible to other VirusTotal users, so don’t scan private links like password resets.'),
-    h('div', { className: 'buttons center' }, button('Scan with VirusTotal', 'scan', null, 'primary'), button('Open anyway', 'open'), button('Cancel', 'cancel')),
+    h('div', { className: 'buttons center' }, button('Scan with VirusTotal', 'scan', null, 'primary'), button('Let it through', 'letThrough'), button('Always allow this site', 'allowSite'), button('Cancel', 'cancel')),
   ],
 
   scanning: (s) => [
     hero('mono', 'spinner', 'Scanning with VirusTotal', s.status ?? 'Working…'),
     target(s),
     h('p', { className: 'muted center' }, 'This usually takes under a minute.'),
-    h('div', { className: 'buttons center' }, button('Cancel', 'cancel')),
+    h('div', { className: 'buttons center' }, button('Let it through', 'letThrough'), button('Cancel', 'cancel')),
   ],
 
   safe: (s) => [
@@ -196,7 +196,22 @@ const views = {
     target(s),
     findingsList(s.findings),
     seenLine(s.seen),
-    h('div', { className: 'buttons center' }, button('Open', 'open', null, 'primary'), button('Cancel', 'cancel')),
+    h('div', { className: 'buttons center' }, button('Open', 'open', null, 'primary'), button('Always allow this site', 'allowSite'), button('Cancel', 'cancel')),
+  ],
+
+  incomplete: (s) => [
+    hero('amber', 'review', 'Couldn’t fully check this link', 'Google and VirusTotal didn’t give an answer. The offline checks found nothing, but that’s not a full check.'),
+    target(s),
+    findingsList(s.findings),
+    seenLine(s.seen),
+    h('div', { className: 'buttons center' }, button('Don’t open', 'cancel', null, 'primary'), button('Check again', 'recheck'), button('Let it through', 'letThrough'), button('Always allow this site', 'allowSite')),
+  ],
+
+  confirmDanger: (s) => [
+    hero('red', 'block', 'Open a dangerous link?', 'Anti-Linkem found serious problems with this link. Opening it could expose your IP address, accounts or PC.'),
+    target(s),
+    findingsList(s.findings),
+    h('div', { className: 'buttons center' }, button('Go back', 'backToVerdict', null, 'primary'), button('I understand the risk, open it', 'letThroughDanger', null, 'danger')),
   ],
 
   home: (s) => {
@@ -266,6 +281,9 @@ const views = {
       h('div', { className: 'card' }, h('label', { className: 'row' }, autoOpen, 'Open safe links straight away (only stop for risky ones)')),
       keyRow('GOOGLE SAFE BROWSING KEY', set.sbKeySet, 'google'),
       keyRow('VIRUSTOTAL KEY (OPTIONAL)', set.vtKeySet, 'virustotal'),
+      (set.allowed ?? []).length
+        ? h('div', { className: 'card' }, h('h2', {}, 'SITES YOU ALWAYS ALLOW'), h('p', { className: 'muted' }, 'Links to these sites open straight away unless they’re on a danger list.'), h('table', {}, set.allowed.map((domain) => h('tr', {}, h('td', { className: 'url' }, domain), h('td', { className: 'meta' }, button('Remove', 'disallowSite', { domain }, 'small'))))))
+        : null,
       (set.blocked ?? []).length
         ? h('div', { className: 'card' }, h('h2', {}, 'SITES YOU BLOCKED'), h('table', {}, set.blocked.map((domain) => h('tr', {}, h('td', { className: 'url' }, domain), h('td', { className: 'meta' }, button('Unblock', 'unblockSite', { domain }, 'small'))))))
         : null,
@@ -327,6 +345,7 @@ const shown = (item) => (item.lastVerdict === 'dangerous' ? item.url.replace(/^h
 function verdictTag(verdict) {
   if (verdict === 'dangerous') return h('span', { className: 'tag red' }, 'DANGEROUS');
   if (verdict === 'suspicious') return h('span', { className: 'tag amber' }, 'SUSPICIOUS');
+  if (verdict === 'unchecked') return h('span', { className: 'tag' }, 'NOT CHECKED');
   return h('span', { className: 'tag green' }, 'OK');
 }
 
@@ -339,7 +358,7 @@ function historyTable(items) {
   if (items.length === 0) return h('p', { className: 'muted' }, 'Nothing here yet.');
   return h('table', {}, items.map((item) => h('tr', {},
     h('td', { className: 'url' }, shown(item), h('div', { className: 'muted' }, `${item.count}× · last ${new Date(item.lastSeen).toLocaleDateString()}`)),
-    h('td', { className: 'meta' }, verdictTag(item.lastVerdict), item.recurring ? h('span', { className: 'tag amber' }, 'RECURRING') : null),
+    h('td', { className: 'meta' }, verdictTag(item.lastVerdict), item.letThrough ? h('span', { className: 'tag' }, item.lastAction === 'always allowed' ? 'ALLOWED SITE' : 'LET THROUGH') : null, item.recurring ? h('span', { className: 'tag amber' }, 'RECURRING') : null),
     h('td', { className: 'meta' }, button('Delete', 'deleteHistory', { link: item.url }, 'small')),
   )));
 }
