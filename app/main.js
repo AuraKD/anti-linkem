@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { checkLink, verdictFor } from '../src/index.js';
 import { parseLink, cleanHost, registrableDomain } from '../src/url.js';
 import { lookupReports, reportFindings, submitScan, waitForScan } from '../src/checks/virustotal.js';
+import { testSafeBrowsingKey, testVirusTotalKey } from '../src/checks/keyTest.js';
 import { decide, defang } from './decide.js';
 import { emptyHistory, recordCheck, lookup, listHistory, removeLink, linkKey } from './history.js';
 import { loadSettings, saveSettings, readJson, writeJson } from './store.js';
@@ -21,6 +22,15 @@ import { TRAY_ICON } from './icon.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = join(here, '..');
 const REPORT_URL = 'https://github.com/AuraKD/anti-linkem/issues/new';
+// The only pages the key guide may open.
+const GUIDE_LINKS = new Set([
+  'https://console.cloud.google.com/projectcreate',
+  'https://console.cloud.google.com/apis/library/safebrowsing.googleapis.com',
+  'https://console.cloud.google.com/apis/credentials',
+  'https://www.virustotal.com/gui/join-us',
+  'https://www.virustotal.com/gui/my-apikey',
+  'https://github.com/AuraKD/anti-linkem/blob/main/docs/api-keys.md',
+]);
 
 if (!app.isPackaged) {
   try {
@@ -74,6 +84,7 @@ async function start() {
   createTray();
   const link = linkFromArgs(process.argv);
   if (link) handleLink(link);
+  else if (!app.isPackaged && process.env.ANTI_LINKEM_VIEW in actions) actions[process.env.ANTI_LINKEM_VIEW]({ which: process.env.ANTI_LINKEM_WHICH }); // developer preview of a screen
   else show('home');
 }
 
@@ -229,8 +240,19 @@ async function scanUnknown() {
 
 // ---------- settings, history, reports ----------
 
+// Installed browsers with their own icons, for the click-to-pick list.
+async function browsersWithIcons() {
+  const browsers = await findBrowsers().catch(() => []);
+  return Promise.all(
+    browsers.map(async (browser) => {
+      const icon = await app.getFileIcon(browser.path, { size: 'large' }).catch(() => null);
+      return { ...browser, icon: icon && !icon.isEmpty() ? icon.toDataURL() : null };
+    }),
+  );
+}
+
 async function showSettings(notice) {
-  show('settings', { notice, browsers: await findBrowsers().catch(() => []) });
+  show('settings', { notice, browsers: await browsersWithIcons() });
 }
 
 function showHistory(query = '') {
@@ -310,6 +332,17 @@ const actions = {
     if (result.canceled || !result.filePaths[0]) return null;
     const path = result.filePaths[0];
     return actions.saveSettings({ browser: { name: path.split('\\').pop().replace(/\.exe$/i, ''), path } });
+  },
+  guide: ({ which } = {}) => show('guide', { which: which === 'virustotal' ? 'virustotal' : 'google' }),
+  // Opens a page from the key guide (Google Cloud or VirusTotal) in the user's browser.
+  openGuideLink: ({ url }) => {
+    if (!GUIDE_LINKS.has(url)) return null;
+    if (settings.browser?.path) return openInBrowser(settings.browser.path, url);
+    return shell.openExternal(url); // no browser chosen yet: Windows opens it (through Anti-Linkem if it's the default)
+  },
+  testKey: async ({ which, key }) => {
+    const value = (key || (which === 'virustotal' ? settings.vtKey : settings.sbKey || process.env.GOOGLE_SAFE_BROWSING_KEY) || '').trim();
+    return which === 'virustotal' ? testVirusTotalKey(value) : testSafeBrowsingKey(value);
   },
   makeDefault: () => shell.openExternal(`ms-settings:defaultapps?registeredAppUser=${encodeURIComponent(APP_NAME)}`),
 };

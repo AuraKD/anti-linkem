@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decide, defang } from '../app/decide.js';
 import { emptyHistory, recordCheck, lookup, listHistory, isRecurring } from '../app/history.js';
-import { exeFromCommand, parseDefaultValue } from '../app/windows.js';
+import { exeFromCommand, parseDefaultValue, parseSubkeys, findBrowsers } from '../app/windows.js';
 
 const base = { vtKeySet: true, vtKnown: true, seenSafeBefore: false, autoOpenSafe: true };
 
@@ -46,4 +46,26 @@ test('windows registry parsing', () => {
   const output = '\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\StartMenuInternet\\Google Chrome\r\n    (Default)    REG_SZ    Google Chrome\r\n';
   assert.equal(parseDefaultValue(output), 'Google Chrome');
   assert.equal(parseDefaultValue('nothing here'), null);
+});
+
+test('browser detection reads the full hive names Windows prints', () => {
+  const output = [
+    '',
+    'HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\StartMenuInternet\\Google Chrome',
+    'HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\StartMenuInternet\\Microsoft Edge',
+    'HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\StartMenuInternet\\Google Chrome\\shell',
+    '',
+  ].join('\r\n');
+  assert.deepEqual(parseSubkeys(output), [
+    'HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\StartMenuInternet\\Google Chrome',
+    'HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\StartMenuInternet\\Microsoft Edge',
+  ]);
+});
+
+test('browser detection falls back to the usual install folders', async () => {
+  const browsers = await findBrowsers({ exists: (path) => /msedge\.exe$|Opera GX/.test(path) });
+  const names = browsers.map((b) => b.name);
+  assert.ok(names.includes('Microsoft Edge'));
+  assert.ok(names.includes('Opera GX'));
+  assert.equal(new Set(browsers.map((b) => b.path.toLowerCase())).size, browsers.length, 'no duplicates');
 });

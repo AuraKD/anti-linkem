@@ -7,6 +7,7 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+import { existsSync } from 'node:fs';
 
 const run = promisify(execFile);
 export const APP_KEY = 'AntiLinkem';
@@ -66,30 +67,67 @@ export function parseDefaultValue(output) {
   return line ? line.split(/\s+REG_(?:EXPAND_)?SZ\s+/)[1].trim() : null;
 }
 
+/**
+ * The subkeys that `reg query <key>` lists. Windows prints them with the full hive
+ * name (HKEY_LOCAL_MACHINE\...), never the short form (HKLM\...) we asked with.
+ */
+export function parseSubkeys(output) {
+  return String(output)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^HKEY_[A-Z_]+\\.+\\StartMenuInternet\\[^\\]+$/i.test(line));
+}
+
+// Where browsers usually live, in case the registry has no entry for one.
+function knownBrowserLocations(env = process.env) {
+  const pf = env.ProgramFiles || 'C:\\Program Files';
+  const pf86 = env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+  const local = env.LOCALAPPDATA || '';
+  return [
+    ['Google Chrome', `${pf}\\Google\\Chrome\\Application\\chrome.exe`],
+    ['Google Chrome', `${pf86}\\Google\\Chrome\\Application\\chrome.exe`],
+    ['Google Chrome', `${local}\\Google\\Chrome\\Application\\chrome.exe`],
+    ['Microsoft Edge', `${pf86}\\Microsoft\\Edge\\Application\\msedge.exe`],
+    ['Microsoft Edge', `${pf}\\Microsoft\\Edge\\Application\\msedge.exe`],
+    ['Firefox', `${pf}\\Mozilla Firefox\\firefox.exe`],
+    ['Firefox', `${pf86}\\Mozilla Firefox\\firefox.exe`],
+    ['Opera GX', `${local}\\Programs\\Opera GX\\opera.exe`],
+    ['Opera', `${local}\\Programs\\Opera\\opera.exe`],
+    ['Brave', `${pf}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe`],
+    ['Brave', `${local}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe`],
+    ['Vivaldi', `${local}\\Vivaldi\\Application\\vivaldi.exe`],
+  ];
+}
+
 /** Find installed browsers (Chrome, Edge, Firefox, Opera GX, Brave...), excluding ourselves. */
-export async function findBrowsers() {
+export async function findBrowsers({ exists = existsSync } = {}) {
   const browsers = new Map();
-  for (const root of ['HKLM\\SOFTWARE\\Clients\\StartMenuInternet', 'HKCU\\Software\\Clients\\StartMenuInternet', 'HKLM\\SOFTWARE\\WOW6432Node\\Clients\\StartMenuInternet']) {
+  const add = (name, path) => {
+    if (!path || !exists(path)) return;
+    const key = path.toLowerCase();
+    if (!browsers.has(key)) browsers.set(key, { name, path });
+  };
+
+  for (const root of ['HKCU\\Software\\Clients\\StartMenuInternet', 'HKLM\\SOFTWARE\\Clients\\StartMenuInternet', 'HKLM\\SOFTWARE\\WOW6432Node\\Clients\\StartMenuInternet']) {
     let listing;
     try {
       listing = (await reg('query', root)).stdout;
     } catch {
       continue;
     }
-    const keys = listing.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.toUpperCase().startsWith(root.toUpperCase() + '\\'));
-    for (const key of keys) {
+    for (const key of parseSubkeys(listing)) {
       if (key.toLowerCase().endsWith(`\\${APP_KEY.toLowerCase()}`)) continue;
       try {
         const name = parseDefaultValue((await reg('query', key, '/ve')).stdout) ?? key.split('\\').pop();
         const command = parseDefaultValue((await reg('query', `${key}\\shell\\open\\command`, '/ve')).stdout);
-        if (!command) continue;
-        const path = exeFromCommand(command);
-        if (!browsers.has(path.toLowerCase())) browsers.set(path.toLowerCase(), { name, path });
+        if (command) add(name, exeFromCommand(command));
       } catch {
         // a broken registry entry; skip it
       }
     }
   }
+  for (const [name, path] of knownBrowserLocations()) add(name, path);
+
   return [...browsers.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 

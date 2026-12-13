@@ -85,3 +85,20 @@ test('rules: bad regexes are skipped, not fatal', () => {
   const compiled = compileRules({ patterns: [{ id: 'bad', regex: '(' }, { id: 'ok', regex: 'x' }] });
   assert.equal(compiled.patterns.length, 1);
 });
+
+test('key tests explain common mistakes', async () => {
+  const { testSafeBrowsingKey, testVirusTotalKey } = await import('../src/checks/keyTest.js');
+  const goodKey = 'AIza' + 'x'.repeat(35);
+  const reply = (status, body = {}) => async () => ({ status, ok: status === 200, json: async () => body });
+  assert.match((await testSafeBrowsingKey('my-project-123')).message, /AIza/);
+  assert.equal((await testSafeBrowsingKey(goodKey, { fetchImpl: reply(200) })).ok, true);
+  const disabled = await testSafeBrowsingKey(goodKey, { fetchImpl: reply(403, { error: { message: 'Safe Browsing API has not been used in project 1 before or it is disabled.', details: [{ reason: 'SERVICE_DISABLED' }] } }) });
+  assert.match(disabled.message, /Library.*Enable/);
+  const blocked = await testSafeBrowsingKey(goodKey, { fetchImpl: reply(403, { error: { message: 'Requests to this API are blocked.', details: [{ reason: 'API_KEY_SERVICE_BLOCKED' }] } }) });
+  assert.match(blocked.message, /API restrictions/);
+  const invalid = await testSafeBrowsingKey(goodKey, { fetchImpl: reply(400, { error: { message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } }) });
+  assert.match(invalid.message, /isn’t valid/);
+  assert.match((await testVirusTotalKey('short')).message, /64/);
+  assert.equal((await testVirusTotalKey('a'.repeat(64), { fetchImpl: reply(200) })).ok, true);
+  assert.match((await testVirusTotalKey('a'.repeat(64), { fetchImpl: reply(401) })).message, /isn’t valid/);
+});

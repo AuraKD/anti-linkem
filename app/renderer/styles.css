@@ -60,3 +60,18 @@ td.url { word-break: break-all; font-family: Consolas, monospace; font-size: 12p
 nav { display: flex; gap: 8px; }
 h2 { margin: 0; font-size: 18px; }
 section { display: flex; flex-direction: column; gap: 10px; }
+
+ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+ol.steps li p { margin: 0 0 6px; }
+section.key { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; gap: 8px; }
+section.key .buttons { margin-top: 0; }
+.result { margin: 0; padding: 6px 8px; border-radius: 4px; }
+.result.ok { background: color-mix(in srgb, var(--green) 25%, var(--panel)); }
+.result.bad { background: color-mix(in srgb, var(--red) 25%, var(--panel)); }
+
+.browser-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+button.browser { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px; }
+button.browser img { width: 32px; height: 32px; }
+button.browser.chosen { border-color: var(--green); background: color-mix(in srgb, var(--green) 15%, var(--panel)); }
+.noicon { width: 32px; height: 32px; border-radius: 50%; background: var(--line); display: flex; align-items: center; justify-content: center; font-weight: 600; }
+section.key p:empty { display: none; }
