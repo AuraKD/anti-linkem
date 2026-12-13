@@ -6,6 +6,17 @@ A free link checker for gamers. Anti-Linkem catches a link before it opens in yo
 
 **Anti-Linkem never opens the links it checks.** It reads the address and asks reputation services about it, but nothing (not your PC, not a server of ours) ever visits the site.
 
+## Install (Windows)
+
+1. Download **Anti-Linkem-Setup-x.y.z.exe** from the [latest release](https://github.com/AuraKD/anti-linkem/releases/latest).
+2. Run it. Windows may show "Windows protected your PC" because the installer isn't code-signed yet: click **More info**, then **Run anyway**.
+3. Open Anti-Linkem, click **Make Anti-Linkem my default browser**, pick it under *Web browser*, then choose the browser safe links should open in.
+
+To uninstall, use Settings > Apps. That also removes Anti-Linkem from Windows' list of browsers.
+
+### Releasing a new version
+Bump `"version"` in `package.json` and push to `main`. GitHub Actions builds the installer on Windows and attaches it to a release named after the version (you can also run the *Build Windows installer* workflow by hand from the Actions tab).
+
 ## What it checks today
 
 | Check | Example it catches |
