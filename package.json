@@ -1,0 +1,19 @@
+{
+  "name": "anti-linkem",
+  "version": "0.1.0",
+  "description": "Checks links for IP grabbers, phishing and malware before they open. Built for gamers.",
+  "type": "module",
+  "bin": {
+    "anti-linkem": "bin/anti-linkem.js"
+  },
+  "main": "src/index.js",
+  "scripts": {
+    "check": "node --env-file-if-exists=.env bin/anti-linkem.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": ["security", "phishing", "ip-grabber", "link-checker", "gaming"],
+  "private": false
+}
