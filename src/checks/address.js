@@ -37,7 +37,7 @@ export function checkAddress(url, host) {
   }
   const extension = lastSegment.includes('.') ? lastSegment.split('.').pop() : '';
   if (RISKY_EXTENSIONS.includes(extension)) {
-    findings.push({ id: 'risky-download', severity: 'warn', message: `Downloads a .${extension} file. Fake cheats, mods and game betas often hide password stealers in files like this.` });
+    findings.push(riskyDownload(url, host, extension));
   }
 
   if (url.port && !['80', '443'].includes(url.port)) {
@@ -53,4 +53,14 @@ export function checkAddress(url, host) {
   }
 
   return findings;
+}
+
+// Anti-Linkem's own installers, published by GitHub Actions on its official repository.
+const OWN_RELEASES = /^\/AuraKD\/anti-linkem\/releases\/download\/[^/]+\/Anti-Linkem-Setup-[\w.-]+\.exe$/i;
+
+function riskyDownload(url, host, extension) {
+  if (host === 'github.com' && OWN_RELEASES.test(url.pathname)) {
+    return { id: 'own-installer', severity: 'info', message: 'This is the official Anti-Linkem installer from its GitHub releases.' };
+  }
+  return { id: 'risky-download', severity: 'warn', message: `Downloads a .${extension} file. Fake cheats, mods and game betas often hide password stealers in files like this.` };
 }

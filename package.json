@@ -1,6 +1,6 @@
 {
   "name": "anti-linkem",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Free Windows app that checks links for IP grabbers, scams and malware before they open, without ever opening them. Built for gamers.",
   "type": "module",
   "bin": {

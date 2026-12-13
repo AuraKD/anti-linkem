@@ -3,7 +3,7 @@ import { checkAddress } from './checks/address.js';
 import { checkLists } from './checks/lists.js';
 import { checkLookalikes } from './checks/lookalike.js';
 import { checkSafeBrowsing } from './checks/safeBrowsing.js';
-import { checkThreatData } from './checks/feeds.js';
+import { checkThreatData, applyTrusted } from './checks/feeds.js';
 
 export const VERDICTS = {
   SAFE: 'safe',
@@ -32,11 +32,12 @@ export async function checkLink(input, options = {}) {
   }
 
   const host = cleanHost(url);
-  const findings = [...checkAddress(url, host)];
+  let findings = [...checkAddress(url, host)];
 
   // Only web links get the remaining checks; anything else was already flagged.
   if (url.protocol === 'http:' || url.protocol === 'https:') {
     findings.push(...checkLists(host), ...checkLookalikes(host), ...checkThreatData(url, host, options.threatData));
+    findings = applyTrusted(url, findings, options.threatData);
 
     const alreadyDangerous = findings.some((f) => f.severity === 'danger');
     if (options.safeBrowsing !== false && !alreadyDangerous) {

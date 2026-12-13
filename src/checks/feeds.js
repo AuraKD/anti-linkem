@@ -62,7 +62,33 @@ export function compileRules(rules) {
       // skip invalid regex
     }
   }
-  return { domains, patterns, version: rules?.version ?? null, updated: rules?.updated ?? null };
+  // "trusted": links known to be fine that would otherwise get a caution, e.g. an
+  // official download. They can only clear the cautions listed in "clears", and
+  // never a danger finding.
+  const trusted = [];
+  for (const entry of rules?.trusted ?? []) {
+    if (typeof entry?.regex !== 'string' || entry.regex.length > MAX_REGEX_LENGTH || !Array.isArray(entry.clears)) continue;
+    try {
+      trusted.push({
+        id: String(entry.id ?? 'trusted'),
+        re: new RegExp(entry.regex, 'i'),
+        clears: new Set(entry.clears.map(String)),
+        message: String(entry.message ?? 'A trusted link.'),
+      });
+    } catch {
+      // skip invalid regex
+    }
+  }
+  return { domains, patterns, trusted, version: rules?.version ?? null, updated: rules?.updated ?? null };
+}
+
+/** Drop cautions that a "trusted" rule clears for this link. Danger findings always stay. */
+export function applyTrusted(url, findings, threatData) {
+  const match = (threatData?.trusted ?? []).find((rule) => rule.re.test(url.href));
+  if (!match) return findings;
+  const kept = findings.filter((f) => f.severity === 'danger' || !match.clears.has(f.id));
+  if (kept.length === findings.length) return findings;
+  return [...kept, { id: `trusted-${match.id}`, severity: 'info', message: match.message }];
 }
 
 /** Combine compiled rules and feeds into what checkLink() expects. */

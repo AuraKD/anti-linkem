@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated": "2026-12-13",
-  "about": "Anti-Linkem rules. Every installed app downloads this file every few hours. 'domains' blocks whole sites; 'patterns' describe kinds of scams with a regular expression tested against the host name (target 'host') or the whole link (target 'url'). Official Steam, Discord, Epic, Riot and other gaming sites are never matched by patterns.",
+  "about": "Anti-Linkem rules. Every installed app downloads this file every few hours. 'domains' blocks whole sites; 'patterns' describe kinds of scams with a regular expression tested against the host name (target 'host') or the whole link (target 'url'). Official Steam, Discord, Epic, Riot and other gaming sites are never matched by patterns. 'trusted' entries mark known-good links (regex tested against the whole link) and list which cautions they clear; they can never clear a danger finding.",
   "domains": [],
   "patterns": [
     {
@@ -24,6 +24,16 @@
       "regex": "(discord|steam|epic|riot|valorant|roblox|fortnite|minecraft)[^.]*\\.(xyz|top|click|gift|icu|sbs|cfd|shop|buzz|monster|rest)$",
       "severity": "warn",
       "message": "A gaming name on a cheap domain ending that scam sites often use."
+    }
+  ],
+  "trusted": [
+    {
+      "id": "anti-linkem-installer",
+      "regex": "^https://github\\.com/AuraKD/anti-linkem/releases/download/[^/]+/Anti-Linkem-Setup-[\\w.-]+\\.exe$",
+      "clears": [
+        "risky-download"
+      ],
+      "message": "This is the official Anti-Linkem installer from its GitHub releases."
     }
   ]
 }
