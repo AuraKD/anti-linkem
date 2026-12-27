@@ -19,7 +19,7 @@ import { decide, defang } from './decide.js';
 import { emptyHistory, recordCheck, lookup, listHistory, removeLink, linkKey } from './history.js';
 import { loadSettings, saveSettings, readJson, writeJson } from './store.js';
 import { startFeeds } from './feedsUpdater.js';
-import { registerAsBrowser, findBrowsers, openInBrowser, APP_NAME } from './windows.js';
+import { registerAsBrowser, findBrowsers, openInBrowser, APP_NAME, runsOnStartup, setRunOnStartup, STARTUP_FLAG } from './windows.js';
 import { TRAY_ICON } from './icon.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -61,7 +61,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', (_event, argv) => {
     const link = linkFromArgs(argv);
     if (link) handleLink(link);
-    else show('home');
+    else if (!argv.includes(STARTUP_FLAG)) show('home');
   });
   app.whenReady().then(start);
 }
@@ -88,6 +88,7 @@ async function start() {
   const link = linkFromArgs(process.argv);
   if (link) handleLink(link);
   else if (!app.isPackaged && process.env.ANTI_LINKEM_VIEW in actions) actions[process.env.ANTI_LINKEM_VIEW]({ which: process.env.ANTI_LINKEM_WHICH }); // developer preview of a screen
+  else if (process.argv.includes(STARTUP_FLAG)) log('started with Windows, waiting in the tray');
   else show('home');
 }
 
@@ -358,8 +359,12 @@ async function browsersWithIcons() {
   );
 }
 
+// Only the installed Windows app: from source, Windows would start a bare Electron.
+const canRunOnStartup = () => process.platform === 'win32' && app.isPackaged;
+
 async function showSettings(notice) {
-  show('settings', { notice, browsers: await browsersWithIcons() });
+  const [browsers, runOnStartup] = await Promise.all([browsersWithIcons(), canRunOnStartup() ? runsOnStartup() : null]);
+  show('settings', { notice, browsers, runOnStartup });
 }
 
 function showHistory(query = '') {
@@ -435,6 +440,15 @@ const actions = {
     saveSettings(settings);
     feeds.reloadExtras();
     showSettings(`${domain} is no longer blocked.`);
+  },
+  setRunOnStartup: async ({ on }) => {
+    if (!canRunOnStartup()) return;
+    try {
+      await setRunOnStartup(Boolean(on), `"${process.execPath}"`);
+    } catch (error) {
+      log(`run on startup failed: ${error.message}`);
+      showSettings('Couldn’t change the startup setting. Try Task Manager > Startup apps instead.');
+    }
   },
   report: () => show('report', lastLink ? { link: defang(lastLink.link), verdict: lastLink.verdict } : {}),
   sendReport: ({ note }) => reportLast(note),

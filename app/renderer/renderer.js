@@ -279,6 +279,11 @@ const views = {
       s.notice ? h('p', { className: 'notice' }, s.notice) : null,
       browserPicker(s.browsers ?? [], set.browser),
       h('div', { className: 'card' }, h('label', { className: 'row' }, autoOpen, 'Open safe links straight away (only stop for risky ones)')),
+      typeof s.runOnStartup === 'boolean'
+        ? h('div', { className: 'card' }, h('label', { className: 'row' },
+            h('input', { type: 'checkbox', checked: s.runOnStartup, onChange: (e) => api.action('setRunOnStartup', { on: e.target.checked }) }),
+            'Run Anti-Linkem when Windows starts (quietly, in the tray)'))
+        : null,
       keyRow('GOOGLE SAFE BROWSING KEY', set.sbKeySet, 'google'),
       keyRow('VIRUSTOTAL KEY (OPTIONAL)', set.vtKeySet, 'virustotal'),
       (set.allowed ?? []).length
