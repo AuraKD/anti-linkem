@@ -43,6 +43,21 @@ The app registers itself as a browser choice in Windows. Once you pick it as you
 - **History** counts how often each link shows up and tags links that keep coming back as **RECURRING**.
 - **Report last link** (tray icon) opens a GitHub report with the link in a safe, unclickable form.
 
+## Links inside your browser
+
+Being the default browser only catches links clicked in *other* apps. The **Anti-Linkem browser extension** (in [`extension/`](extension)) catches links you click on web pages too, like the ones under a YouTube video. It works in Chrome, Edge, Brave and Opera.
+
+When you click a link to another site, the extension holds it and asks the Anti-Linkem app on your PC. Safe links then open where they normally would (usually a new tab). For anything else, the Anti-Linkem window appears with the reasons. The extension never opens a link to check it.
+
+To add it, open **Settings > Links inside your browser** in the app and follow the steps. It isn't in the Chrome Web Store yet, so your browser needs Developer mode turned on.
+
+Good to know:
+
+- The app has to be running. If it isn't, the page says the link wasn't checked and asks what to do.
+- Links within the site you're already on aren't checked.
+- It covers left clicks, middle clicks and Ctrl+clicks on links. It does **not** cover right-click > *Open link in new tab*, addresses you type, or pages that a site opens by itself with a script.
+- Links wrapped by YouTube, Google, Bing, Facebook, Instagram, Steam and Reddit are unwrapped, so the real destination is checked. Short links (`bit.ly`, `t.co`) still hide theirs.
+
 ### Run it from source
 
 You need [Node.js](https://nodejs.org/) 22 or newer and Git.
@@ -98,6 +113,8 @@ Sign up at [virustotal.com](https://www.virustotal.com/), then copy your API key
 app/main.js              Windows app: link intake, decisions, tray
 app/renderer/            the app's screens
 app/windows.js           browser registration and hand-off to your browser
+app/browserLink.js       answers the browser extension (this PC only)
+extension/               the Chrome/Edge extension
 app/history.js           local history and recurring-link detection
 app/feedsUpdater.js      downloads threat feeds and rules every 6 hours
 data/rules.json          scam patterns and blocklist every app downloads
@@ -120,7 +137,7 @@ test/                    tests (node --test)
 2. ~~Windows app (Electron) that you set as your default browser~~ (first version)
 3. List server: shared blocklist from reports, recurring-link counts across users, URLhaus feed
 4. Asking shorteners (Bitly first) where a short link points, without opening it
-5. Chrome and Edge extension
+5. ~~Chrome and Edge extension~~ (works; not in the web stores yet)
 6. Signed installer and public release
 
 ## Found a bad link it misses?

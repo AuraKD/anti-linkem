@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Anti-Linkem",
+  "version": "0.2.0",
+  "description": "Checks links you click inside your browser with the Anti-Linkem app before they open.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz9j/9jvxpGzZNihqyoAG3oEBjbpwAiP5rX8xqJChQb5AP0lU8Q0wHq/nw7f3pHYrwZRspk7n0YdxRQGnNcr5OV2VlIhxux1b0fGIAvDY7S6q1dyiQYlVaIZtKnhi5ozYhrLCpk1yWG6t3I7GUfM0AFeSqGVvxjsUbObxHERO3f0S1c1G5/l09xyyzenMcT1MIGDLJkuEbXuDzvbBTJfGGvNp9142OjFT+ce4Av13/kBIz3BHgUuJRmI4l5vy3jVhmCXT3KmhLYnfoDJQFo61++bjwUUyMtAIhRwc5FeyJdNWxHsrbpBIujRA+z13PyVEd46GtPI5+7q9XgoLYKw0uQIDAQAB",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Anti-Linkem",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "links.js",
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:47615/*"
+  ]
+}

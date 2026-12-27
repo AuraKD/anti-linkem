@@ -54,7 +54,7 @@ function header(view) {
   return h('header', {},
     h('img', { className: 'header-spider', src: 'spider.png', alt: '' }),
     h('img', { className: 'wordmark-img', src: 'lettering.png', alt: 'Anti-Linkem' }),
-    h('nav', {}, tab('Home', 'home', ['home', 'report']), tab('History', 'history', ['history']), tab('Settings', 'settings', ['settings', 'guide'])));
+    h('nav', {}, tab('Home', 'home', ['home', 'report']), tab('History', 'history', ['history']), tab('Settings', 'settings', ['settings', 'guide', 'extension'])));
 }
 
 function hero(color, iconName, title, text) {
@@ -284,6 +284,10 @@ const views = {
             h('input', { type: 'checkbox', checked: s.runOnStartup, onChange: (e) => api.action('setRunOnStartup', { on: e.target.checked }) }),
             'Run Anti-Linkem when Windows starts (quietly, in the tray)'))
         : null,
+      h('div', { className: 'card' },
+        h('h2', {}, 'LINKS INSIDE YOUR BROWSER', set.extensionSeen ? h('span', { className: 'tag green' }, 'ADDED') : h('span', { className: 'tag' }, 'NOT ADDED')),
+        h('p', { className: 'muted' }, 'Checks links you click on web pages, like the ones under a YouTube video, before they open. Works in Chrome, Edge, Brave and Opera.'),
+        h('div', { className: 'buttons' }, button(set.extensionSeen ? 'Add to another browser' : 'Add to my browser (step by step)', 'extension', null, set.extensionSeen ? 'small' : 'primary small'))),
       keyRow('GOOGLE SAFE BROWSING KEY', set.sbKeySet, 'google'),
       keyRow('VIRUSTOTAL KEY (OPTIONAL)', set.vtKeySet, 'virustotal'),
       (set.allowed ?? []).length
@@ -294,6 +298,25 @@ const views = {
         : null,
       h('p', { className: 'muted' }, set.feedsUpdated ? `Threat lists updated ${new Date(set.feedsUpdated).toLocaleString()}.` : 'Threat lists update automatically when you’re online.'),
       h('div', { className: 'buttons' }, button('Make Anti-Linkem my default browser', 'makeDefault'), button('Open log folder', 'openLogs')),
+    ];
+  },
+
+  extension: (s) => {
+    const copy = (label, text) => h('button', { className: 'small', onClick: (e) => (api.action('copyText', { text }), (e.target.textContent = 'Copied')) }, label);
+    const step = (title, text, ...rest) => h('li', {}, h('h3', {}, title), h('p', {}, text), ...rest);
+    return [
+      h('h2', {}, 'CHECK LINKS INSIDE YOUR BROWSER'),
+      h('p', { className: 'muted' }, 'Takes about a minute. Do this once in each browser you use.'),
+      s.settings?.extensionSeen ? h('p', { className: 'notice' }, 'Connected. Anti-Linkem has heard from the extension.') : null,
+      h('ol', { className: 'steps' },
+        step('Open the extensions page', 'Copy this address and paste it into your browser’s address bar. It works in Chrome, Edge, Brave and Opera.',
+          h('div', { className: 'link' }, 'chrome://extensions'), h('div', { className: 'buttons' }, copy('Copy address', 'chrome://extensions'))),
+        step('Turn on Developer mode', 'It’s a switch on that page. It’s needed because Anti-Linkem isn’t in the Chrome Web Store yet.'),
+        step('Click “Load unpacked”', 'Paste this folder into the box at the bottom of the window that opens, then click “Select Folder”.',
+          h('div', { className: 'link' }, s.folder), h('div', { className: 'buttons' }, copy('Copy folder', s.folder), button('Show folder', 'openExtensionFolder', null, 'small'))),
+        step('Refresh your open tabs', 'Pages that were already open are only covered after a refresh. New ones work straight away.')),
+      h('p', { className: 'muted' }, 'Anti-Linkem has to be running for this to work. If it isn’t, the browser asks you before opening a link that wasn’t checked.'),
+      h('div', { className: 'buttons' }, button('Done', 'settings', null, 'primary')),
     ];
   },
 
