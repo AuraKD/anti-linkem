@@ -11,12 +11,13 @@ const FIRST_CHECK_MS = 10_000; // let the app start, and any clicked link throug
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
 /**
- * @typedef {{ status: 'off'|'idle'|'checking'|'current'|'downloading'|'ready'|'error', version?: string, percent?: number }} UpdateState
- * @param {{ updater: object|null, onChange?: (state: UpdateState) => void, onReady?: (version: string) => void, log?: (message: string) => void }} options
+ * @typedef {{ status: 'off'|'store'|'idle'|'checking'|'current'|'downloading'|'ready'|'error', version?: string, percent?: number }} UpdateState
+ * @param {{ updater: object|null, onChange?: (state: UpdateState) => void, onReady?: (version: string) => void, log?: (message: string) => void, fromStore?: boolean }} options
  *   updater: electron-updater's autoUpdater, or null when this copy can't update itself (run from source)
+ *   fromStore: the Microsoft Store keeps this copy up to date (updater is null then)
  */
-export function startUpdates({ updater, onChange = () => {}, onReady = () => {}, log = () => {} }) {
-  let state = { status: updater ? 'idle' : 'off' };
+export function startUpdates({ updater, onChange = () => {}, onReady = () => {}, log = () => {}, fromStore = false }) {
+  let state = { status: updater ? 'idle' : fromStore ? 'store' : 'off' };
   let checking = false;
 
   function set(next) {

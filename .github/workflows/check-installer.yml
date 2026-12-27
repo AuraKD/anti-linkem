@@ -1,0 +1,37 @@
+# Builds the Windows installer the way a signed release would be built, then installs
+# and runs it on Windows. The certificate is made on the spot and trusted only by this
+# throwaway machine. Publishes nothing, and keeps nothing.
+name: Check Windows installer
+
+on:
+  pull_request:
+    paths: ['package.json', 'package-lock.json', '.github/workflows/check-installer.yml', 'build/**', 'app/**', 'src/**', 'extension/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Make a throwaway certificate
+        shell: powershell
+        run: |
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Anti-Linkem Test' -CertStoreLocation Cert:\CurrentUser\My
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\test.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\test.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          "THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+      - name: Build and sign
+        shell: bash
+        run: npx electron-builder --win nsis --publish never -c.win.signtoolOptions.certificateSha1=$THUMBPRINT -c.forceCodeSigning=true
+      - name: Install and run it
+        shell: powershell
+        run: build/check-installer.ps1

@@ -11,7 +11,8 @@
     "start": "electron .",
     "check": "node --env-file-if-exists=.env bin/anti-linkem.js",
     "test": "node --test",
-    "dist": "electron-builder --win nsis --publish never"
+    "dist": "electron-builder --win nsis --publish never",
+    "dist:store": "electron-builder --win appx --publish never"
   },
   "engines": {
     "node": ">=22"
@@ -66,6 +67,22 @@
     "directories": {
       "output": "dist",
       "buildResources": "build"
+    },
+    "appxManifestCreated": "build/store/storeVersion.js",
+    "appx": {
+      "identityName": "AuraKD.Anti-Linkem",
+      "publisher": "CN=DEC361BE-15A8-49FA-BA29-0B5DFE0CC239",
+      "publisherDisplayName": "AuraKD",
+      "applicationId": "AntiLinkem",
+      "displayName": "Anti-Linkem",
+      "backgroundColor": "#000000",
+      "languages": [
+        "en-US"
+      ],
+      "minVersion": "10.0.19041.0",
+      "maxVersionTested": "10.0.26100.0",
+      "customManifestPath": "store/AppxManifest.xml",
+      "artifactName": "Anti-Linkem-Store-${version}.${ext}"
     }
   },
   "devDependencies": {
