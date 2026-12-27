@@ -23,18 +23,12 @@ import { startFeeds } from './feedsUpdater.js';
 import { registerAsBrowser, findBrowsers, openInBrowser, APP_NAME, runsOnStartup, setRunOnStartup, STARTUP_FLAG } from './windows.js';
 import { startBrowserLink } from './browserLink.js';
 import { startUpdates } from './updates.js';
-import { storeAppId, copyExtension } from './storeApp.js';
 import { TRAY_ICON } from './icon.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = join(here, '..');
-// Installed from the Microsoft Store? Then Windows handles browser registration
-// (build/store/AppxManifest.xml), and the Store handles updates.
-const FROM_STORE = Boolean(process.windowsStore);
-const BUNDLED_EXTENSION = app.isPackaged ? join(process.resourcesPath, 'extension') : join(appRoot, 'extension');
 // The browser extension's folder. It sits outside the app's archive so a browser can load it.
-// A Store app's own folder is renamed by every update, so there the browser gets a copy.
-const EXTENSION_FOLDER = FROM_STORE ? join(app.getPath('home'), 'Anti-Linkem extension') : BUNDLED_EXTENSION;
+const EXTENSION_FOLDER = app.isPackaged ? join(process.resourcesPath, 'extension') : join(appRoot, 'extension');
 const REPORT_URL = 'https://github.com/AuraKD/anti-linkem/issues/new';
 // The only pages the key guide may open.
 const GUIDE_LINKS = new Set([
@@ -68,8 +62,7 @@ let pendingOpen = null; // link waiting for the user to choose a browser
 
 const linkFromArgs = (argv) => argv.find((arg) => /^https?:\/\//i.test(arg));
 
-// Same as build.appId, or Windows won't show our notifications. Store apps already have an id.
-if (!FROM_STORE) app.setAppUserModelId('io.github.aurakd.antilinkem');
+app.setAppUserModelId('io.github.aurakd.antilinkem'); // same as build.appId, or Windows won't show our notifications
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -90,7 +83,7 @@ async function start() {
   history = readJson('history.json', emptyHistory());
   feeds = startFeeds(appRoot, { extraDomains: () => settings.blocked ?? [] });
 
-  if (process.platform === 'win32' && !FROM_STORE) {
+  if (process.platform === 'win32') {
     const command = app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${app.getAppPath()}"`;
     registerAsBrowser(command)
       .then(() => {
@@ -98,15 +91,6 @@ async function start() {
         saveSettings(settings);
       })
       .catch(() => {});
-  }
-
-  // Before the extension can reach us: it reloads itself when it hears of a new app version.
-  if (FROM_STORE) {
-    try {
-      copyExtension(BUNDLED_EXTENSION, EXTENSION_FOLDER);
-    } catch (error) {
-      log(`copying the browser extension failed: ${error.message}`);
-    }
   }
 
   startBrowserLink({
@@ -124,10 +108,9 @@ async function start() {
     onError: (error) => log(`browser extension link failed: ${error.message}`),
   });
 
-  // Only the installed Windows app can replace itself with a newer version. The Store updates its own apps.
+  // Only the installed Windows app can replace itself with a newer version.
   updates = startUpdates({
-    updater: process.platform === 'win32' && app.isPackaged && !FROM_STORE ? electronUpdater.autoUpdater : null,
-    fromStore: FROM_STORE,
+    updater: process.platform === 'win32' && app.isPackaged ? electronUpdater.autoUpdater : null,
     onChange: showUpdateState,
     onReady: announceUpdate,
     log,
@@ -185,7 +168,6 @@ function publicSettings() {
     blocked: settings.blocked ?? [],
     allowed: settings.allowed ?? [],
     extensionSeen: Boolean(settings.extensionSeen),
-    fromStore: FROM_STORE,
   };
 }
 
@@ -501,8 +483,7 @@ async function browsersWithIcons() {
 }
 
 // Only the installed Windows app: from source, Windows would start a bare Electron.
-// A Store app can't change this itself; Settings links to Windows' own switch instead.
-const canRunOnStartup = () => process.platform === 'win32' && app.isPackaged && !FROM_STORE;
+const canRunOnStartup = () => process.platform === 'win32' && app.isPackaged;
 
 async function showSettings(notice) {
   const [browsers, runOnStartup] = await Promise.all([browsersWithIcons(), canRunOnStartup() ? runsOnStartup() : null]);
@@ -650,12 +631,7 @@ const actions = {
   },
   checkForUpdate: () => updates.check(),
   installUpdate: () => updates.install(),
-  makeDefault: () => {
-    const storeId = FROM_STORE && storeAppId(process.execPath);
-    const which = storeId ? `registeredAUMID=${encodeURIComponent(storeId)}` : `registeredAppUser=${encodeURIComponent(APP_NAME)}`;
-    return shell.openExternal(`ms-settings:defaultapps?${which}`);
-  },
-  openStartupSettings: () => shell.openExternal('ms-settings:startupapps'),
+  makeDefault: () => shell.openExternal(`ms-settings:defaultapps?registeredAppUser=${encodeURIComponent(APP_NAME)}`),
 };
 
 ipcMain.handle('action', async (_event, name, payload) => {

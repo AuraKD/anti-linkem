@@ -95,7 +95,6 @@ function updateBar({ view, update }) {
 function updateCard({ appVersion, update = {} }) {
   const text = {
     off: 'This copy runs from source, so it doesn’t update itself. Use git pull instead.',
-    store: 'The Microsoft Store keeps Anti-Linkem up to date.',
     idle: 'New versions download by themselves.',
     checking: 'Looking for a new version…',
     current: 'You have the newest version.',
@@ -320,12 +319,6 @@ const views = {
         ? h('div', { className: 'card' }, h('label', { className: 'row' },
             h('input', { type: 'checkbox', checked: s.runOnStartup, onChange: (e) => api.action('setRunOnStartup', { on: e.target.checked }) }),
             'Run Anti-Linkem when Windows starts (quietly, in the tray)'))
-        : null,
-      set.fromStore
-        ? h('div', { className: 'card' },
-            h('h2', {}, 'RUN WHEN WINDOWS STARTS'),
-            h('p', { className: 'muted' }, 'Turn on Anti-Linkem in Windows’ list of startup apps. It starts quietly, in the tray.'),
-            h('div', { className: 'buttons' }, button('Open startup apps', 'openStartupSettings', null, 'small')))
         : null,
       h('div', { className: 'card' },
         h('h2', {}, 'LINKS INSIDE YOUR BROWSER', set.extensionSeen ? h('span', { className: 'tag green' }, 'ADDED') : h('span', { className: 'tag' }, 'NOT ADDED')),

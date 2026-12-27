@@ -22,7 +22,7 @@ Anti-Linkem never opens a link to check it. It asks these services about the lin
 | VirusTotal | the link and your key | only if you added a VirusTotal key |
 | VirusTotal scan | the link. VirusTotal visits it, and **other VirusTotal users can see it** | only when you ask for a scan |
 | GitHub and OpenPhish | nothing about you or your links; Anti-Linkem downloads its threat lists there | every 6 hours |
-| GitHub (updates) | nothing about you or your links | only the version downloaded from GitHub; the Microsoft Store version is updated by the Store |
+| GitHub (updates) | nothing about you or your links | when the app starts, and every 6 hours |
 
 Like any website, these services see your IP address. Their own policies apply: [Google](https://policies.google.com/privacy), [VirusTotal](https://docs.virustotal.com/docs/privacy-policy), [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), [OpenPhish](https://openphish.com/).
 

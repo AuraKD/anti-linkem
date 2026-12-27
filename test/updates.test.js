@@ -76,13 +76,6 @@ test('a copy run from source never looks for updates', async () => {
   assert.equal(updates.state.status, 'off');
 });
 
-test('the Microsoft Store version leaves updates to the Store', async () => {
-  const updates = startUpdates({ updater: null, fromStore: true });
-  await updates.check();
-  updates.install();
-  assert.equal(updates.state.status, 'store');
-});
-
 test('releases carry what installed apps need to update', () => {
   const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   const { version, build } = JSON.parse(read('package.json'));
