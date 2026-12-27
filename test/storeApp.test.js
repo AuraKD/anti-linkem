@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { storeAppId, copyExtension } from '../app/storeApp.js';
+import { toStoreVersion } from '../build/store/storeVersion.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { build } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -42,4 +43,10 @@ test('the Store manifest offers Anti-Linkem for web links and starts it in the t
   const { STARTUP_FLAG } = await import('../app/windows.js');
   for (const scheme of ['http', 'https']) assert.match(manifest, new RegExp(`<uap3:Protocol Name="${scheme}" Parameters="&quot;%1&quot;">`));
   assert.ok(manifest.includes(`uap10:Parameters="${STARTUP_FLAG}"`));
+});
+
+test('package versions never start with 0, which the Store refuses, and keep going up', () => {
+  assert.equal(toStoreVersion('0.2.0'), '1.2.0.0');
+  assert.equal(toStoreVersion('0.2.1'), '1.2.1.0');
+  assert.equal(toStoreVersion('1.0.0'), '2.0.0.0');
 });

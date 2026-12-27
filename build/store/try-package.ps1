@@ -27,6 +27,8 @@ if ($LASTEXITCODE) { throw 'signing failed' }
 Add-AppxPackage $package
 $installed = Get-AppxPackage $appx.identityName
 Check 'installs' $installed
+# The Store refuses versions that start with 0 or don't end with 0.
+Check 'has a version the Store accepts' ($installed.Version -match '^[1-9]\d*\.\d+\.\d+\.0$') "got: $($installed.Version)"
 $family = $installed.PackageFamilyName
 $appId = "$family!$($appx.applicationId)"
 

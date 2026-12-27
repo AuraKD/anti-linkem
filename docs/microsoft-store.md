@@ -39,7 +39,7 @@ Uninstall the version from GitHub first (Settings > Apps > Installed apps), then
 
 ## Later releases
 
-Bump the version as usual, then upload the new package as an update in Partner Center. The Store updates everyone's app.
+Bump the version as usual (the Store shows the first number one higher, because it doesn't accept versions that start with 0: app 0.2.0 is package 1.2.0.0). Then upload the new package as an update in Partner Center. The Store updates everyone's app.
 
 ## What differs in the Store version
 

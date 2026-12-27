@@ -68,6 +68,7 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "appxManifestCreated": "build/store/storeVersion.js",
     "appx": {
       "identityName": "AuraKD.AntiLinkem",
       "publisher": "CN=DEC361BE-15A8-49FA-BA29-0B5DFE0CC239",
