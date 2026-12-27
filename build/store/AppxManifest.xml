@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Microsoft Store version of Anti-Linkem. electron-builder fills in ${...}.
      In a Store app this file does what build/installer.nsh does for the normal
-     installer: it offers Anti-Linkem as a browser and as a startup app. -->
+     installer: it offers Anti-Linkem as a browser and as a startup app. The display
+     name must be the one reserved in the Store. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"

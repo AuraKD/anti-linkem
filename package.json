@@ -69,11 +69,11 @@
       "buildResources": "build"
     },
     "appx": {
-      "identityName": "AuraKD.Anti-Linkem",
+      "identityName": "AuraKD.AntiLinkem",
       "publisher": "CN=AuraKD",
       "publisherDisplayName": "AuraKD",
       "applicationId": "AntiLinkem",
-      "displayName": "Anti-Linkem",
+      "displayName": "AntiLinkem",
       "backgroundColor": "#000000",
       "languages": [
         "en-US"

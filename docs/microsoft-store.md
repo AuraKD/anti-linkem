@@ -8,7 +8,7 @@ Go to [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com) and s
 
 ## 2. Reserve the name
 
-In [Partner Center](https://partner.microsoft.com/dashboard), create a new **MSIX or PWA app** and reserve the name **Anti-Linkem**.
+In [Partner Center](https://partner.microsoft.com/dashboard), create a new **MSIX or PWA app** and reserve a name. Ours is **AntiLinkem**, because Anti-Linkem was taken. `displayName` in `build.appx` must be exactly the reserved name, or the Store refuses the package.
 
 Then open **Product identity** and copy three values into `build.appx` in `package.json`. They aren't secret.
 
@@ -35,7 +35,7 @@ The *Build Microsoft Store package* workflow builds it, tries it out on Windows,
 
 ## 5. Switch from the older version
 
-Uninstall the version from GitHub first (Settings > Apps > Installed apps), then install from the Store and pick Anti-Linkem as the default browser again.
+Uninstall the version from GitHub first (Settings > Apps > Installed apps), then install from the Store and pick **AntiLinkem** as the default browser.
 
 ## Later releases
 
@@ -45,6 +45,7 @@ Bump the version as usual, then upload the new package as an update in Partner C
 
 | | GitHub installer | Microsoft Store |
 | --- | --- | --- |
+| Name in Windows (Start menu, Default apps, Startup apps) | Anti-Linkem | AntiLinkem |
 | Smart App Control | blocked (not signed) | allowed (signed by Microsoft) |
 | Updates | from GitHub releases | from the Store |
 | Run on startup | installer page and Settings | Windows' Startup apps list; Settings has a button for it. Off at first |
