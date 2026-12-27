@@ -5,7 +5,8 @@
 // go on to the user's real browser, malicious ones are closed with a warning.
 // No checked link is ever loaded in any window of this app.
 
-import { app, BrowserWindow, Tray, Menu, ipcMain, clipboard, shell, nativeImage, dialog } from 'electron';
+import { app, BrowserWindow, Tray, Menu, ipcMain, clipboard, shell, nativeImage, dialog, Notification } from 'electron';
+import electronUpdater from 'electron-updater';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkLink, verdictFor } from '../src/index.js';
@@ -21,6 +22,7 @@ import { loadSettings, saveSettings, readJson, writeJson } from './store.js';
 import { startFeeds } from './feedsUpdater.js';
 import { registerAsBrowser, findBrowsers, openInBrowser, APP_NAME, runsOnStartup, setRunOnStartup, STARTUP_FLAG } from './windows.js';
 import { startBrowserLink } from './browserLink.js';
+import { startUpdates } from './updates.js';
 import { TRAY_ICON } from './icon.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -49,6 +51,7 @@ if (!app.isPackaged) {
 let settings;
 let history;
 let feeds;
+let updates;
 let tray;
 let win = null;
 let state = { view: 'home' };
@@ -58,6 +61,8 @@ let reported = null; // the link the report screen is about
 let pendingOpen = null; // link waiting for the user to choose a browser
 
 const linkFromArgs = (argv) => argv.find((arg) => /^https?:\/\//i.test(arg));
+
+app.setAppUserModelId('io.github.aurakd.antilinkem'); // same as build.appId, or Windows won't show our notifications
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -89,6 +94,7 @@ async function start() {
   }
 
   startBrowserLink({
+    version: app.getVersion(),
     onLink: handleBrowserLink,
     onSeen: () => {
       if (settings.extensionSeen) return;
@@ -102,12 +108,25 @@ async function start() {
     onError: (error) => log(`browser extension link failed: ${error.message}`),
   });
 
+  // Only the installed Windows app can replace itself with a newer version.
+  updates = startUpdates({
+    updater: process.platform === 'win32' && app.isPackaged ? electronUpdater.autoUpdater : null,
+    onChange: showUpdateState,
+    onReady: announceUpdate,
+    log,
+  });
+  const updated = settings.lastVersion && settings.lastVersion !== app.getVersion();
+  if (settings.lastVersion !== app.getVersion()) {
+    settings.lastVersion = app.getVersion();
+    saveSettings(settings);
+  }
+
   createTray();
   const link = linkFromArgs(process.argv);
   if (link) handleLink(link);
   else if (!app.isPackaged && process.env.ANTI_LINKEM_VIEW in actions) actions[process.env.ANTI_LINKEM_VIEW]({ which: process.env.ANTI_LINKEM_WHICH }); // developer preview of a screen
   else if (process.argv.includes(STARTUP_FLAG)) log('started with Windows, waiting in the tray');
-  else show('home');
+  else show('home', updated ? { notice: `Anti-Linkem was updated to version ${app.getVersion()}.` } : {});
 }
 
 // ---------- the window ----------
@@ -158,7 +177,7 @@ const LINK_VIEWS = new Set(['checking', 'scanning', 'block', 'review', 'unknown'
 function show(view, data = {}) {
   if (!LINK_VIEWS.has(view)) closeQuestion();
   const extra = view === 'home' ? { recent: listHistory(history, { limit: 6 }) } : {};
-  state = { view, ...extra, ...data, settings: publicSettings() };
+  state = { view, ...extra, ...data, settings: publicSettings(), appVersion: app.getVersion(), update: updates.state };
   const window = getWindow();
   if (!window.webContents.isLoading()) window.webContents.send('state', state);
   if (window.isMinimized()) window.restore();
@@ -169,6 +188,27 @@ function show(view, data = {}) {
 function hide() {
   closeQuestion();
   if (win && !win.isDestroyed()) win.hide();
+}
+
+// ---------- app updates ----------
+
+/** Update the parts of the window about updates, without disturbing the rest of it. */
+function showUpdateState(update) {
+  const offerChanged = (state.update?.status === 'ready') !== (update.status === 'ready') || update.status === 'ready';
+  state = { ...state, update };
+  if (win && !win.isDestroyed() && !win.webContents.isLoading()) win.webContents.send('update', update);
+  if (tray && offerChanged) setTrayMenu(); // not on every percent: it would close an open menu
+}
+
+let updateNotification; // kept here, or a click on it could be lost to garbage collection
+
+/** The window is usually closed when an update is ready, so say it once with a notification. */
+function announceUpdate(version) {
+  if ((win && !win.isDestroyed() && win.isFocused()) || !Notification.isSupported()) return;
+  updateNotification = new Notification({ title: 'Anti-Linkem update ready', body: `Version ${version} is downloaded. Open Anti-Linkem to restart and update.`, silent: true });
+  // Never cover a link that is waiting for an answer.
+  updateNotification.on('click', () => (LINK_VIEWS.has(state.view) && win?.isVisible() ? win.focus() : show('home')));
+  updateNotification.show();
 }
 
 // ---------- checking a link ----------
@@ -589,6 +629,8 @@ const actions = {
     const value = (key || (which === 'virustotal' ? settings.vtKey : settings.sbKey || process.env.GOOGLE_SAFE_BROWSING_KEY) || '').trim();
     return which === 'virustotal' ? testVirusTotalKey(value) : testSafeBrowsingKey(value);
   },
+  checkForUpdate: () => updates.check(),
+  installUpdate: () => updates.install(),
   makeDefault: () => shell.openExternal(`ms-settings:defaultapps?registeredAppUser=${encodeURIComponent(APP_NAME)}`),
 };
 
@@ -603,8 +645,15 @@ ipcMain.handle('action', async (_event, name, payload) => {
 function createTray() {
   tray = new Tray(nativeImage.createFromDataURL(TRAY_ICON));
   tray.setToolTip(APP_NAME);
+  setTrayMenu();
+  tray.on('click', () => show('home'));
+}
+
+function setTrayMenu() {
+  const update = updates.state;
   tray.setContextMenu(
     Menu.buildFromTemplate([
+      ...(update.status === 'ready' ? [{ label: `Restart and update to ${update.version}`, click: () => updates.install() }, { type: 'separator' }] : []),
       { label: 'Open Anti-Linkem', click: () => show('home') },
       { label: 'Report last link', click: () => actions.report() },
       { label: 'History', click: () => showHistory() },
@@ -613,5 +662,4 @@ function createTray() {
       { label: 'Quit', click: () => app.quit() },
     ]),
   );
-  tray.on('click', () => show('home'));
 }

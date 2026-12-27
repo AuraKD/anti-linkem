@@ -7,6 +7,7 @@
 //   /check  { link }       -> { status: 'waiting', id, stage } or a final answer
 //   /wait   { id, stage }  -> the same; held until something changes
 //
+// Every answer also has the app's version, so the extension knows when it was updated.
 // Final answers: { status: 'open', url } and { status: 'closed' }.
 
 import { createServer } from 'node:http';
@@ -97,9 +98,9 @@ async function readBody(request) {
 }
 
 /**
- * @param {{ onLink: (link: string, question: Question) => void, onSeen?: () => void, onError?: (error: Error) => void, port?: number, holdMs?: number }} options
+ * @param {{ onLink: (link: string, question: Question) => void, onSeen?: () => void, onError?: (error: Error) => void, version?: string, port?: number, holdMs?: number }} options
  */
-export function startBrowserLink({ onLink, onSeen = () => {}, onError = () => {}, port = PORT, holdMs = HOLD_MS }) {
+export function startBrowserLink({ onLink, onSeen = () => {}, onError = () => {}, version, port = PORT, holdMs = HOLD_MS }) {
   const questions = new Map();
   let nextId = 1;
 
@@ -129,7 +130,7 @@ export function startBrowserLink({ onLink, onSeen = () => {}, onError = () => {}
       const body = await readBody(request);
       onSeen();
       const result = await answer(request.url, body);
-      if (result) send(200, result);
+      if (result) send(200, { ...result, version });
       else send(400, { error: 'bad request' });
     } catch {
       send(400, { error: 'bad request' });

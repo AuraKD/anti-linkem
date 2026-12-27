@@ -3,7 +3,8 @@
 ; so it can be picked in Settings > Apps > Default apps straight away.
 ; The app writes the same entries again on every start, in case they were removed.
 ; The "Startup" page asks whether to run Anti-Linkem when the user signs in to Windows.
-; On uninstall: remove everything again.
+; On uninstall: remove everything again. An update uninstalls the old version first;
+; nothing is removed then, or Windows could forget that Anti-Linkem is the default browser.
 
 !define AL_CLIENT "Software\Clients\StartMenuInternet\AntiLinkem"
 !define AL_PROGID "Software\Classes\AntiLinkemURL"
@@ -105,10 +106,10 @@
 !macroend
 
 !macro customUnInstall
-  DeleteRegKey HKCU "${AL_CLIENT}"
-  DeleteRegKey HKCU "${AL_PROGID}"
-  DeleteRegValue HKCU "Software\RegisteredApplications" "Anti-Linkem"
-  ${IfNot} ${isUpdated} ; an update keeps the user's startup choice
+  ${IfNot} ${isUpdated}
+    DeleteRegKey HKCU "${AL_CLIENT}"
+    DeleteRegKey HKCU "${AL_PROGID}"
+    DeleteRegValue HKCU "Software\RegisteredApplications" "Anti-Linkem"
     DeleteRegValue HKCU "${AL_RUN}" "${AL_RUN_NAME}"
     DeleteRegValue HKCU "${AL_RUN_APPROVED}" "${AL_RUN_NAME}"
   ${EndIf}
