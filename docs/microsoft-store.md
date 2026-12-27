@@ -18,7 +18,7 @@ Then open **Product identity** and copy three values into `build.appx` in `packa
 | Package/Identity/Publisher | `publisher` |
 | Package/Properties/PublisherDisplayName | `publisherDisplayName` |
 
-The values there now are placeholders. The Store refuses a package whose values don't match.
+They are filled in already. The Store refuses a package whose values don't match.
 
 ## 3. Get the package
 
