@@ -13,6 +13,12 @@ const run = promisify(execFile);
 export const APP_KEY = 'AntiLinkem';
 export const APP_NAME = 'Anti-Linkem';
 const PROG_ID = 'AntiLinkemURL';
+// Windows' own startup list (what Task Manager shows under "Startup apps"), and
+// where Task Manager remembers that the user disabled an entry there.
+// build/installer.nsh writes the same entries, so keep the two in step.
+const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+const RUN_APPROVED_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run';
+export const STARTUP_FLAG = '--startup'; // tells the app to start quietly in the tray
 const CLIENT_KEY = `HKCU\\Software\\Clients\\StartMenuInternet\\${APP_KEY}`;
 
 async function reg(...args) {
@@ -52,6 +58,34 @@ export async function unregisterAsBrowser() {
     await reg('delete', key, '/f').catch(() => {});
   }
   await reg('delete', 'HKCU\\Software\\RegisteredApplications', '/v', APP_NAME, '/f').catch(() => {});
+}
+
+/** Did Task Manager disable this startup entry? It saves a value whose first byte is odd. */
+export function isStartupDisabled(output) {
+  const match = String(output).match(/\sREG_BINARY\s+([0-9a-f]{2})/i);
+  return match ? parseInt(match[1], 16) % 2 === 1 : false;
+}
+
+/** Will Windows start Anti-Linkem when the user signs in? */
+export async function runsOnStartup(query = reg) {
+  try {
+    await query('query', RUN_KEY, '/v', APP_NAME);
+  } catch {
+    return false; // no entry
+  }
+  try {
+    return !isStartupDisabled((await query('query', RUN_APPROVED_KEY, '/v', APP_NAME)).stdout);
+  } catch {
+    return true; // never touched in Task Manager
+  }
+}
+
+/** @param {string} command how Windows should start us, e.g. "C:\...\Anti-Linkem.exe" */
+export async function setRunOnStartup(on, command, run = reg) {
+  if (on) await run('add', RUN_KEY, '/v', APP_NAME, '/t', 'REG_SZ', '/d', `${command} ${STARTUP_FLAG}`, '/f');
+  else await run('delete', RUN_KEY, '/v', APP_NAME, '/f').catch(() => {}); // already gone
+  // Forget an earlier "Disabled" in Task Manager, or turning this on would do nothing.
+  await run('delete', RUN_APPROVED_KEY, '/v', APP_NAME, '/f').catch(() => {});
 }
 
 /** Pull the program path out of a registry command like "C:\x\chrome.exe" --flag "%1". */

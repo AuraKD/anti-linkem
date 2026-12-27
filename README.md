@@ -10,7 +10,8 @@ A free link checker for gamers. Anti-Linkem catches a link before it opens in yo
 
 1. Download **Anti-Linkem-Setup-x.y.z.exe** from the [latest release](https://github.com/AuraKD/anti-linkem/releases/latest).
 2. Run it. Windows may show "Windows protected your PC" because the installer isn't code-signed yet: click **More info**, then **Run anyway**.
-3. Open Anti-Linkem, click **Make Anti-Linkem my default browser**, pick it under *Web browser*, then choose the browser safe links should open in.
+3. On the **Startup** page, tick **Run Anti-Linkem when Windows starts** if you want it ready in the tray from the moment you sign in. You can change this later in the app's Settings, or in Task Manager under **Startup apps**.
+4. Open Anti-Linkem, click **Make Anti-Linkem my default browser**, pick it under *Web browser*, then choose the browser safe links should open in.
 
 To uninstall, use Settings > Apps. That also removes Anti-Linkem from Windows' list of browsers.
 
