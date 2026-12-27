@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   vtKey: '',
   sbKey: '',
   registered: false,
+  extensionSeen: false, // the browser extension has contacted the app
 };
 
 function dataPath(name) {

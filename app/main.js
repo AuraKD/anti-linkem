@@ -20,10 +20,13 @@ import { emptyHistory, recordCheck, lookup, listHistory, removeLink, linkKey } f
 import { loadSettings, saveSettings, readJson, writeJson } from './store.js';
 import { startFeeds } from './feedsUpdater.js';
 import { registerAsBrowser, findBrowsers, openInBrowser, APP_NAME, runsOnStartup, setRunOnStartup, STARTUP_FLAG } from './windows.js';
+import { startBrowserLink } from './browserLink.js';
 import { TRAY_ICON } from './icon.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = join(here, '..');
+// The browser extension's folder. It sits outside the app's archive so a browser can load it.
+const EXTENSION_FOLDER = app.isPackaged ? join(process.resourcesPath, 'extension') : join(appRoot, 'extension');
 const REPORT_URL = 'https://github.com/AuraKD/anti-linkem/issues/new';
 // The only pages the key guide may open.
 const GUIDE_LINKS = new Set([
@@ -51,6 +54,7 @@ let win = null;
 let state = { view: 'home' };
 let current = null; // the link being handled right now
 let lastLink = null; // for "Report last link"
+let reported = null; // the link the report screen is about
 let pendingOpen = null; // link waiting for the user to choose a browser
 
 const linkFromArgs = (argv) => argv.find((arg) => /^https?:\/\//i.test(arg));
@@ -83,6 +87,20 @@ async function start() {
       })
       .catch(() => {});
   }
+
+  startBrowserLink({
+    onLink: handleBrowserLink,
+    onSeen: () => {
+      if (settings.extensionSeen) return;
+      settings.extensionSeen = true;
+      saveSettings(settings);
+      // Update the setup screens if the user is looking at one.
+      if (!win || win.isDestroyed() || !win.isVisible()) return;
+      if (state.view === 'extension') actions.extension();
+      else if (state.view === 'settings') showSettings();
+    },
+    onError: (error) => log(`browser extension link failed: ${error.message}`),
+  });
 
   createTray();
   const link = linkFromArgs(process.argv);
@@ -117,6 +135,7 @@ function getWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.loadFile(join(here, 'renderer', 'index.html'));
   win.once('ready-to-show', () => win.show());
+  win.on('closed', closeQuestion);
   return win;
 }
 
@@ -129,10 +148,15 @@ function publicSettings() {
     feedsUpdated: feeds?.lastUpdated ?? null,
     blocked: settings.blocked ?? [],
     allowed: settings.allowed ?? [],
+    extensionSeen: Boolean(settings.extensionSeen),
   };
 }
 
+// Screens that are about the current link. Moving to any other one drops the link.
+const LINK_VIEWS = new Set(['checking', 'scanning', 'block', 'review', 'unknown', 'safe', 'incomplete', 'confirmDanger']);
+
 function show(view, data = {}) {
+  if (!LINK_VIEWS.has(view)) closeQuestion();
   const extra = view === 'home' ? { recent: listHistory(history, { limit: 6 }) } : {};
   state = { view, ...extra, ...data, settings: publicSettings() };
   const window = getWindow();
@@ -143,6 +167,7 @@ function show(view, data = {}) {
 }
 
 function hide() {
+  closeQuestion();
   if (win && !win.isDestroyed()) win.hide();
 }
 
@@ -152,6 +177,7 @@ const CHECK_LIMIT_MS = 6000; // the longest any online check may take before we 
 
 async function handleLink(raw) {
   const ticket = { raw };
+  closeQuestion();
   current = ticket;
   const started = Date.now();
   log(`check start ${raw}`);
@@ -161,32 +187,87 @@ async function handleLink(raw) {
     // Never leave the user on a spinner: show what we have and let them decide.
     log(`check failed ${error?.stack ?? error}`);
     if (current !== ticket) return;
-    const link = parseLink(raw)?.href ?? raw;
-    const host = parseLink(raw) ? cleanHost(parseLink(raw)) : null;
-    const findings = [{ id: 'check-error', severity: 'warn', message: 'Anti-Linkem hit a problem while checking this link, so it could not finish. Only open it if you trust it.' }];
-    current = { ticket, link, host, findings, verdict: 'suspicious', decision: 'review', seen: { count: 0, recurring: false, siteCount: 0 } };
+    current = { ticket, ...failedCheck(raw) };
     show('review', viewData());
   } finally {
     log(`check end after ${Date.now() - started} ms`);
   }
 }
 
+/** What to show when the checks themselves broke. */
+function failedCheck(raw) {
+  const parsed = parseLink(raw);
+  const findings = [{ id: 'check-error', severity: 'warn', message: 'Anti-Linkem hit a problem while checking this link, so it could not finish. Only open it if you trust it.' }];
+  return { link: parsed?.href ?? raw, host: parsed ? cleanHost(parsed) : null, findings, verdict: 'suspicious', decision: 'review', seen: { count: 0, recurring: false, siteCount: 0 } };
+}
+
 async function runChecks(raw, ticket) {
+  const host = parseLink(raw) ? cleanHost(parseLink(raw)) : null;
+  const result = await evaluate(raw, {
+    onStatus: (status) => show('checking', { link: raw, host, status }),
+    cancelled: () => current !== ticket,
+  });
+  if (!result) return;
+  current = { ticket, ...result };
+  if (result.decision === 'open') return openLink(result.link);
+  show(result.decision, viewData());
+}
+
+/**
+ * A link clicked inside the browser, sent by the extension. Checked quietly: the
+ * window only appears when the user has something to decide. A safe link goes back
+ * to the browser, which opens it in the tab the click asked for.
+ */
+async function handleBrowserLink(raw, question) {
+  log(`check start (browser) ${raw}`);
+  let result;
+  try {
+    result = await evaluate(raw);
+  } catch (error) {
+    log(`check failed ${error?.stack ?? error}`);
+    result = failedCheck(raw);
+  }
+  if (result.decision === 'open') {
+    question.open(result.link);
+    if (current?.question === question) hide(); // "Check again" came out fine
+    return;
+  }
+  if (!question.listening) return; // the page was closed meanwhile
+  if (current?.question !== question) closeQuestion();
+  current = { ...result, question };
+  question.setStage(result.decision);
+  show(result.decision, viewData());
+  // Windows keeps background apps behind the browser; this brings the window in front once.
+  const window = getWindow();
+  window.setAlwaysOnTop(true);
+  window.focus();
+  window.setAlwaysOnTop(false);
+}
+
+/** Tell the browser that the link on screen won't be opened. Does nothing for other links. */
+function closeQuestion() {
+  current?.question?.close();
+}
+
+/**
+ * Run every check on a link, without any screens.
+ * @returns {Promise<object|null>} null when cancelled() turned true on the way
+ */
+async function evaluate(raw, { onStatus = () => {}, cancelled = () => false } = {}) {
   const parsed = parseLink(raw);
   const host = parsed ? cleanHost(parsed) : null;
-  show('checking', { link: raw, host, status: 'Checking the address…' });
+  onStatus('Checking the address…');
 
   // Offline checks first: these are instant.
   const quick = await checkLink(raw, { safeBrowsing: false, threatData: feeds.threatData });
-  if (current !== ticket) return;
+  if (cancelled()) return null;
 
   const link = quick.url ?? raw;
   if (quick.url && quick.verdict !== 'dangerous' && host && isAllowed(host)) {
     log('site is on the always-allow list');
     recordCheck(history, { link, host, verdict: quick.verdict });
     markLetThrough(link, 'always allowed');
-    current = { ticket, link, host, findings: quick.findings, verdict: quick.verdict, decision: 'open', seen: { count: 0, recurring: false, siteCount: 0 } };
-    return openLink(link);
+    return { link, host, findings: quick.findings, verdict: quick.verdict, decision: 'open', seen: { count: 0, recurring: false, siteCount: 0 } };
   }
   const findings = [...quick.findings];
   let vtKnown = false;
@@ -196,7 +277,7 @@ async function runChecks(raw, ticket) {
   // Online checks run side by side, each with a hard time limit.
   if (quick.verdict !== 'dangerous' && quick.url) {
     const sbKey = settings.sbKey || process.env.GOOGLE_SAFE_BROWSING_KEY;
-    show('checking', { link: raw, host, status: 'Asking Google and VirusTotal…' });
+    onStatus('Asking Google and VirusTotal…');
     const tGoogle = Date.now();
     const google = withTimeout(
       checkSafeBrowsing(quick.url, { apiKey: sbKey }).then((r) => (log(`google ${Date.now() - tGoogle} ms`), r)),
@@ -213,7 +294,7 @@ async function runChecks(raw, ticket) {
       : Promise.resolve(null);
 
     const [googleFindings, reports] = await Promise.all([google, virusTotal]);
-    if (current !== ticket) return;
+    if (cancelled()) return null;
     findings.push(...googleFindings);
     if (reports?.failed) {
       vtWorking = false;
@@ -244,12 +325,9 @@ async function runChecks(raw, ticket) {
     : 'review';
   // Only the "couldn't check" warning? Show the dedicated screen rather than "Suspicious".
   if (decision === 'review' && incomplete && !shown.some((f) => f.severity === 'warn' && f.id !== 'check-incomplete')) decision = 'incomplete';
-  current = { ticket, link, host, findings: shown, verdict, decision, seen };
   lastLink = { link, host, verdict, findings: shown };
   log(`decision ${decision}`);
-
-  if (decision === 'open') return openLink(link);
-  show(decision, viewData());
+  return { link, host, findings: shown, verdict, decision, seen };
 }
 
 function isAllowed(host) {
@@ -302,6 +380,11 @@ function viewData() {
 }
 
 function openLink(link) {
+  // Clicked in the browser and it's still waiting: it opens the link itself.
+  if (current?.question && current.link === link && current.question.open(link)) {
+    log('opening in the browser it was clicked in');
+    return hide();
+  }
   if (!settings.browser?.path) {
     pendingOpen = link;
     return showSettings('Choose which browser safe links should open in.');
@@ -372,17 +455,17 @@ function showHistory(query = '') {
 }
 
 function reportLast(note = '') {
-  if (!lastLink) return show('home', { notice: 'No link has been checked yet.' });
+  if (!reported) return show('home', { notice: 'No link has been checked yet.' });
   const body = [
-    `**Link (defanged):** \`${defang(lastLink.link)}\``,
-    `**Anti-Linkem said:** ${lastLink.verdict}`,
+    `**Link (defanged):** \`${defang(reported.link)}\``,
+    `**Anti-Linkem said:** ${reported.verdict}`,
     '',
     '**What happened:**',
     note || '_(no details given)_',
     '',
     '<sub>Sent from the Anti-Linkem app. Please do not click the link.</sub>',
   ].join('\n');
-  const url = `${REPORT_URL}?${new URLSearchParams({ title: `Report: ${defang(lastLink.host ?? lastLink.link)}`, body, labels: 'link-report' })}`;
+  const url = `${REPORT_URL}?${new URLSearchParams({ title: `Report: ${defang(reported.host ?? reported.link)}`, body, labels: 'link-report' })}`;
   if (!settings.browser?.path) return showSettings('Choose a browser first, so the report can open on GitHub.');
   openInBrowser(settings.browser.path, url).catch((error) => log(`browser failed: ${error.message}`));
   show('home', { notice: 'Report opened on GitHub. Thanks for helping everyone stay safe!' });
@@ -391,6 +474,9 @@ function reportLast(note = '') {
 const actions = {
   ready: () => state,
   home: () => show('home'),
+  extension: () => show('extension', { folder: EXTENSION_FOLDER }),
+  openExtensionFolder: () => shell.openPath(EXTENSION_FOLDER),
+  copyText: ({ text }) => clipboard.writeText(String(text)),
   openLogs: () => shell.openPath(logFolder()),
   history: ({ query } = {}) => showHistory(query),
   settings: () => showSettings(),
@@ -406,7 +492,12 @@ const actions = {
   letThroughDanger: () => {
     if (current?.decision === 'block' && state.view === 'confirmDanger') letThrough();
   },
-  recheck: () => current?.link && handleLink(current.link),
+  recheck: () => {
+    if (!current?.link) return;
+    if (!current.question?.listening) return handleLink(current.link);
+    show('checking', { link: current.link, host: current.host, status: 'Checking again…' });
+    return handleBrowserLink(current.link, current.question);
+  },
   backToVerdict: () => current?.decision && show(current.decision, viewData()),
   allowSite: () => {
     if (!current?.host || current.decision === 'block') return;
@@ -422,6 +513,7 @@ const actions = {
     showSettings(`${domain} will be checked again.`);
   },
   cancel: () => {
+    closeQuestion();
     if (current && (state.view === 'checking' || state.view === 'scanning')) current = null; // drop the late result
     hide();
   },
@@ -450,7 +542,11 @@ const actions = {
       showSettings('Couldn’t change the startup setting. Try Task Manager > Startup apps instead.');
     }
   },
-  report: () => show('report', lastLink ? { link: defang(lastLink.link), verdict: lastLink.verdict } : {}),
+  report: () => {
+    // On a verdict screen, report that link: others may have been checked in the background since.
+    reported = LINK_VIEWS.has(state.view) && current?.findings ? current : lastLink;
+    show('report', reported ? { link: defang(reported.link), verdict: reported.verdict } : {});
+  },
   sendReport: ({ note }) => reportLast(note),
   deleteHistory: ({ link }) => {
     removeLink(history, link);
