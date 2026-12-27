@@ -28,7 +28,7 @@ Like any website, these services see your IP address. Their own policies apply: 
 
 **Report last link** opens a GitHub page in your browser with the link filled in. Nothing is sent until you submit it there. Reports are public.
 
-Links that don't get sent anywhere: with no keys added, every check happens on your PC.
+If you add no keys, your links aren't sent to any of these services: every check happens on your PC.
 
 ## The browser extension
 

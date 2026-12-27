@@ -1,0 +1,2 @@
+# The same line endings everywhere, or tests that read files fail on Windows.
+* text=auto eol=lf
