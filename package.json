@@ -70,11 +70,11 @@
     },
     "appxManifestCreated": "build/store/storeVersion.js",
     "appx": {
-      "identityName": "AuraKD.AntiLinkem",
+      "identityName": "AuraKD.Anti-Linkem",
       "publisher": "CN=DEC361BE-15A8-49FA-BA29-0B5DFE0CC239",
       "publisherDisplayName": "AuraKD",
       "applicationId": "AntiLinkem",
-      "displayName": "AntiLinkem",
+      "displayName": "Anti-Linkem",
       "backgroundColor": "#000000",
       "languages": [
         "en-US"
