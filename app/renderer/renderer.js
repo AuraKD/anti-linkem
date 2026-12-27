@@ -81,6 +81,42 @@ function target(state) {
   return h('div', { className: 'target' }, h('div', { className: 'host' }, state.host ?? 'Unreadable link'), h('div', { className: 'link' }, state.displayLink ?? state.link ?? ''));
 }
 
+// ---------- app updates ----------
+
+let current = {}; // the screen being shown
+
+// On the screens that aren't about a link: an offer to restart once an update is ready.
+function updateBar({ view, update }) {
+  const offer = update?.status === 'ready' && ['home', 'history', 'settings'].includes(view ?? 'home');
+  return h('div', { id: 'update-bar', className: 'update-bar', hidden: !offer },
+    offer ? [h('span', {}, `Version ${update.version} is ready to install.`), button('Restart and update', 'installUpdate', null, 'primary small')] : null);
+}
+
+function updateCard({ appVersion, update = {} }) {
+  const text = {
+    off: 'This copy runs from source, so it doesn’t update itself. Use git pull instead.',
+    idle: 'New versions download by themselves.',
+    checking: 'Looking for a new version…',
+    current: 'You have the newest version.',
+    downloading: `Downloading version ${update.version}… ${update.percent ?? 0}%`,
+    ready: `Version ${update.version} is ready. Your settings, keys and history are kept.`,
+    error: 'Couldn’t get updates right now. Anti-Linkem will try again later.',
+  }[update.status];
+  const canCheck = ['idle', 'current', 'error'].includes(update.status);
+  return h('div', { id: 'update-card', className: 'card' },
+    h('h2', {}, 'UPDATES', h('span', { className: 'tag' }, `VERSION ${appVersion}`)),
+    h('p', { className: 'muted' }, text),
+    canCheck ? h('div', { className: 'buttons' }, button('Check for updates', 'checkForUpdate', null, 'small')) : null,
+    update.status === 'ready' ? h('div', { className: 'buttons' }, button('Restart and update', 'installUpdate', null, 'primary small')) : null);
+}
+
+// Redraw only these parts, so typing and scrolling aren't interrupted.
+function onUpdate(update) {
+  current = { ...current, update };
+  document.getElementById('update-bar')?.replaceWith(updateBar(current));
+  document.getElementById('update-card')?.replaceWith(updateCard(current));
+}
+
 const GUIDES = {
   google: {
     title: 'Get your Google Safe Browsing key',
@@ -290,6 +326,7 @@ const views = {
         h('div', { className: 'buttons' }, button(set.extensionSeen ? 'Add to another browser' : 'Add to my browser (step by step)', 'extension', null, set.extensionSeen ? 'small' : 'primary small'))),
       keyRow('GOOGLE SAFE BROWSING KEY', set.sbKeySet, 'google'),
       keyRow('VIRUSTOTAL KEY (OPTIONAL)', set.vtKeySet, 'virustotal'),
+      updateCard(s),
       (set.allowed ?? []).length
         ? h('div', { className: 'card' }, h('h2', {}, 'SITES YOU ALWAYS ALLOW'), h('p', { className: 'muted' }, 'Links to these sites open straight away unless they’re on a danger list.'), h('table', {}, set.allowed.map((domain) => h('tr', {}, h('td', { className: 'url' }, domain), h('td', { className: 'meta' }, button('Remove', 'disallowSite', { domain }, 'small'))))))
         : null,
@@ -313,8 +350,7 @@ const views = {
           h('div', { className: 'link' }, 'chrome://extensions'), h('div', { className: 'buttons' }, copy('Copy address', 'chrome://extensions'))),
         step('Turn on Developer mode', 'It’s a switch on that page. It’s needed because Anti-Linkem isn’t in the Chrome Web Store yet.'),
         step('Click “Load unpacked”', 'Paste this folder into the box at the bottom of the window that opens, then click “Select Folder”.',
-          h('div', { className: 'link' }, s.folder), h('div', { className: 'buttons' }, copy('Copy folder', s.folder), button('Show folder', 'openExtensionFolder', null, 'small'))),
-        step('Refresh your open tabs', 'Pages that were already open are only covered after a refresh. New ones work straight away.')),
+          h('div', { className: 'link' }, s.folder), h('div', { className: 'buttons' }, copy('Copy folder', s.folder), button('Show folder', 'openExtensionFolder', null, 'small')))),
       h('p', { className: 'muted' }, 'Anti-Linkem has to be running for this to work. If it isn’t, the browser asks you before opening a link that wasn’t checked.'),
       h('div', { className: 'buttons' }, button('Done', 'settings', null, 'primary')),
     ];
@@ -392,10 +428,12 @@ function historyTable(items) {
 }
 
 function render(state) {
+  current = state ?? {};
   const view = views[state?.view] ?? views.home;
-  root.replaceChildren(header(state?.view ?? 'home'), h('div', { className: 'content' }, ...view(state ?? {}).flat().filter(Boolean)));
+  root.replaceChildren(header(state?.view ?? 'home'), updateBar(current), h('div', { className: 'content' }, ...view(state ?? {}).flat().filter(Boolean)));
   window.scrollTo(0, 0);
 }
 
 api.onState(render);
+api.onUpdate(onUpdate);
 api.action('ready').then(render);

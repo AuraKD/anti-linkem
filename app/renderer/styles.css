@@ -32,6 +32,9 @@ header nav button { background: none; border: none; color: var(--muted); padding
 header nav button:hover { color: var(--text); background: var(--panel-2); }
 header nav button.active { color: var(--text); }
 
+.update-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; background: var(--panel-2); border-bottom: 1px solid var(--line-strong); }
+.update-bar[hidden] { display: none; }
+
 .content { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 
 /* ---------- verdict hero ---------- */

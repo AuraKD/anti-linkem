@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS = {
   sbKey: '',
   registered: false,
   extensionSeen: false, // the browser extension has contacted the app
+  lastVersion: '', // the app version that ran last, to notice an update
 };
 
 function dataPath(name) {

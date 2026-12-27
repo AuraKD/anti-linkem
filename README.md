@@ -2,7 +2,7 @@
 
 A free link checker for gamers. Anti-Linkem catches a link before it opens in your browser and checks it for IP grabbers, fake Steam and Discord login pages, and malware downloads. Safe links go on to your browser; dangerous ones are closed with a warning.
 
-> **Status: early development.** The link checker and a first version of the Windows app are working. No installer is published yet; run it from source (below).
+> **Status: early development.** The link checker and a first version of the Windows app are working.
 
 **Anti-Linkem never opens the links it checks.** It reads the address and asks reputation services about it, but nothing (not your PC, not a server of ours) ever visits the site.
 
@@ -13,10 +13,19 @@ A free link checker for gamers. Anti-Linkem catches a link before it opens in yo
 3. On the **Startup** page, tick **Run Anti-Linkem when Windows starts** if you want it ready in the tray from the moment you sign in. You can change this later in the app's Settings, or in Task Manager under **Startup apps**.
 4. Open Anti-Linkem, click **Make Anti-Linkem my default browser**, pick it under *Web browser*, then choose the browser safe links should open in.
 
+### Updates
+Anti-Linkem updates itself. It looks for a new release when it starts and every 6 hours, downloads it in the background, and offers **Restart and update** in the app and the tray menu. If you don't, it installs the next time you quit Anti-Linkem. Your settings, keys, history and default browser choice are kept. You can also check by hand under **Settings > Updates**.
+
+Versions 0.1.0 and 0.1.1 can't do this yet: install the latest release over them once.
+
+The browser extension is part of the app, so it is updated too: it reloads itself the next time it talks to the updated app.
+
 To uninstall, use Settings > Apps. That also removes Anti-Linkem from Windows' list of browsers.
 
 ### Releasing a new version
-Bump `"version"` in `package.json` and push to `main`. GitHub Actions builds the installer on Windows and attaches it to a release named after the version (you can also run the *Build Windows installer* workflow by hand from the Actions tab).
+Bump `"version"` in `package.json` and push to `main`. GitHub Actions builds the installer on Windows and attaches it to a release named after the version (you can also run the *Build Windows installer* workflow by hand from the Actions tab). Installed apps then update themselves to it.
+
+Always bump the version: apps that already have a version never download it again. Use the same version in `extension/manifest.json` and `extension/background.js` (a test checks this).
 
 ## What it checks today
 
@@ -113,6 +122,7 @@ Sign up at [virustotal.com](https://www.virustotal.com/), then copy your API key
 app/main.js              Windows app: link intake, decisions, tray
 app/renderer/            the app's screens
 app/windows.js           browser registration and hand-off to your browser
+app/updates.js           downloads and installs new versions of the app
 app/browserLink.js       answers the browser extension (this PC only)
 extension/               the Chrome/Edge extension
 app/history.js           local history and recurring-link detection

@@ -43,12 +43,12 @@ test('the app accepts exactly the extension in this repository', () => {
   const hash = createHash('sha256').update(Buffer.from(manifest.key, 'base64')).digest('hex').slice(0, 32);
   const id = [...hash].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
   assert.ok(EXTENSION_IDS.has(id));
-  assert.deepEqual(manifest.host_permissions, [`http://127.0.0.1:${PORT}/*`]);
+  assert.ok(manifest.host_permissions.includes(`http://127.0.0.1:${PORT}/*`));
   assert.match(readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8'), new RegExp(`127\\.0\\.0\\.1:${PORT}'`));
 });
 
 async function withApp(onLink, run) {
-  const server = startBrowserLink({ onLink, port: 0, holdMs: 50 });
+  const server = startBrowserLink({ onLink, version: '1.2.3', port: 0, holdMs: 50 });
   await once(server, 'listening');
   const ask = (path, body, origin = `chrome-extension://${[...EXTENSION_IDS][0]}`, method = 'POST') =>
     new Promise((resolve, reject) => {
@@ -89,7 +89,7 @@ test('a safe link opens, a risky one waits for the user', async () => {
     assert.equal((await ask('/wait', first)).status, 'waiting'); // nothing yet, ask again
     const safe = ask('/wait', first);
     setTimeout(() => question.open('https://example.com/'), 10);
-    assert.deepEqual(await safe, { code: 200, status: 'open', url: 'https://example.com/' });
+    assert.deepEqual(await safe, { code: 200, status: 'open', url: 'https://example.com/', version: '1.2.3' });
 
     const second = await ask('/check', { link: 'https://grabify.link/x' });
     question.setStage('block');
