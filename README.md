@@ -9,7 +9,7 @@ A free link checker for gamers. Anti-Linkem catches a link before it opens in yo
 ## Install (Windows)
 
 1. Download **Anti-Linkem-Setup-x.y.z.exe** from the [latest release](https://github.com/AuraKD/anti-linkem/releases/latest).
-2. Run it. Windows may show "Windows protected your PC" because the installer isn't code-signed yet: click **More info**, then **Run anyway**. If your PC has **Smart App Control** turned on, Windows blocks Anti-Linkem completely until it is signed.
+2. Run it. Windows may show "Windows protected your PC" because the installer isn't code-signed yet: click **More info**, then **Run anyway**. If your PC has **Smart App Control** turned on, Windows blocks Anti-Linkem completely until the [Microsoft Store version](docs/microsoft-store.md) is out.
 3. On the **Startup** page, tick **Run Anti-Linkem when Windows starts** if you want it ready in the tray from the moment you sign in. You can change this later in the app's Settings, or in Task Manager under **Startup apps**.
 4. Open Anti-Linkem, click **Make Anti-Linkem my default browser**, pick it under *Web browser*, then choose the browser safe links should open in.
 
@@ -26,6 +26,9 @@ To uninstall, use Settings > Apps. That also removes Anti-Linkem from Windows' l
 Bump `"version"` in `package.json` and push to `main`. GitHub Actions builds the installer on Windows and attaches it to a release named after the version (you can also run the *Build Windows installer* workflow by hand from the Actions tab). Installed apps then update themselves to it. On pull requests, the *Check Windows installer* workflow builds a test copy, signs it with a throwaway certificate, and installs and runs it on Windows.
 
 Always bump the version: apps that already have a version never download it again. Use the same version in `extension/manifest.json` and `extension/background.js` (a test checks this).
+
+### The Microsoft Store version
+Microsoft signs Store apps, so Windows trusts them. `npm run dist:store` builds the package (on Windows), and [docs/microsoft-store.md](docs/microsoft-store.md) explains how to publish it. It isn't in the Store yet.
 
 ## What it checks today
 
@@ -123,6 +126,8 @@ app/main.js              Windows app: link intake, decisions, tray
 app/renderer/            the app's screens
 app/windows.js           browser registration and hand-off to your browser
 app/updates.js           downloads and installs new versions of the app
+app/storeApp.js          what differs in the Microsoft Store version
+build/store/             the Store version's manifest and Windows test
 app/browserLink.js       answers the browser extension (this PC only)
 extension/               the Chrome/Edge extension
 app/history.js           local history and recurring-link detection
@@ -148,7 +153,7 @@ test/                    tests (node --test)
 3. List server: shared blocklist from reports, recurring-link counts across users, URLhaus feed
 4. Asking shorteners (Bitly first) where a short link points, without opening it
 5. ~~Chrome and Edge extension~~ (works; not in the web stores yet)
-6. Signed installer and public release
+6. Microsoft Store version, signed by Microsoft (built; needs a developer account), and public release
 
 ## Privacy
 
